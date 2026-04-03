@@ -1,0 +1,132 @@
+---
+title: Installation
+description: Install Microsoft PowerToys on Windows using WinGet, Microsoft Store, direct download, or community package managers.
+---
+
+PowerToys supports multiple installation methods. Choose the one that fits your workflow — all methods install the same application.
+
+## System requirements
+
+- **Windows 10** version 1903 (May 2019 Update) or later
+- **Windows 11** — all versions supported
+- **Architecture**: x64 or ARM64
+- **.NET Desktop Runtime 8** — the installer handles this automatically
+
+<Note>
+  PowerToys does not run on Windows 10 versions earlier than 1903, Windows 8.1, or Windows 7.
+</Note>
+
+## Installation methods
+
+<Steps>
+  <Step title="Choose your installation method">
+    Pick the method that best fits how you manage software on your machine. WinGet is the recommended approach for most users.
+  </Step>
+  <Step title="Run the installer">
+    Follow the instructions for your chosen method below.
+  </Step>
+  <Step title="Launch PowerToys">
+    PowerToys appears in your system tray after installation. Open it to enable utilities and configure settings.
+  </Step>
+</Steps>
+
+### WinGet (recommended)
+
+WinGet is the Windows Package Manager, built into Windows 10 (1709+) and Windows 11. It handles installation and future updates automatically.
+
+<CodeGroup>
+
+```powershell Per-user install (default)
+winget install Microsoft.PowerToys -s winget
+```
+
+```powershell Machine-wide install
+winget install --scope machine Microsoft.PowerToys -s winget
+```
+
+</CodeGroup>
+
+<Tip>
+  When you run `winget upgrade --all` in the future, WinGet upgrades PowerToys to the latest version automatically, respecting the scope you used at install time.
+</Tip>
+
+### Microsoft Store
+
+The Microsoft Store version is updated through Windows Update channels and supports automatic background updates. Click the badge below or search for "PowerToys" in the Store app.
+
+**Store link**: [https://aka.ms/getPowertoys](https://aka.ms/getPowertoys)
+
+<Info>
+  The Microsoft Store version is sandboxed differently from the direct installer. Most utilities work identically, but if you encounter edge cases, try the WinGet or direct download method.
+</Info>
+
+### Direct download from GitHub
+
+Download and run the installer directly from GitHub Releases. Choose the file that matches your architecture and installation scope.
+
+1. Go to the [PowerToys GitHub releases page](https://github.com/microsoft/PowerToys/releases/latest).
+2. Expand the **Assets** section.
+3. Download the file that matches your setup:
+
+| Scope | Architecture | Filename |
+|-------|-------------|----------|
+| Per user | x64 | `PowerToysUserSetup-<version>-x64.exe` |
+| Per user | ARM64 | `PowerToysUserSetup-<version>-arm64.exe` |
+| Machine-wide | x64 | `PowerToysSetup-<version>-x64.exe` |
+| Machine-wide | ARM64 | `PowerToysSetup-<version>-arm64.exe` |
+
+4. Run the downloaded `.exe` file and follow the on-screen prompts.
+
+<Tip>
+  If you're unsure which to pick, choose **Per user - x64**. This is the right choice for most desktop and laptop PCs.
+</Tip>
+
+### Community package managers
+
+These methods are maintained by the community, not Microsoft. They may lag slightly behind official releases.
+
+<CodeGroup>
+
+```powershell Chocolatey
+choco install powertoys
+```
+
+```powershell Scoop
+scoop bucket add extras
+scoop install powertoys
+```
+
+</CodeGroup>
+
+<Warning>
+  Microsoft does not maintain the Chocolatey or Scoop packages. If you encounter issues with community-managed packages, report them to the respective package maintainers.
+</Warning>
+
+## Per-user vs. machine-wide installation
+
+PowerToys offers two installation scopes. Choose based on how your machine is managed.
+
+| | Per user | Machine-wide |
+|---|---|---|
+| **Who it affects** | Your account only | All accounts on the machine |
+| **Admin rights required** | No | Yes |
+| **Install location** | `%LOCALAPPDATA%\PowerToys\` | `%ProgramFiles%\PowerToys\` |
+| **Best for** | Personal machines, shared machines where others don't need PowerToys | Managed corporate environments, shared workstations |
+
+## x64 vs. ARM64
+
+Most Windows PCs use an x64 (64-bit Intel/AMD) processor. ARM64 is used by newer devices like Surface Pro X, Surface Pro 9 (5G), and Copilot+ PCs.
+
+If you're not sure which architecture your PC uses, check **Settings → System → About**. The **System type** field shows "64-bit operating system, x64-based processor" or "ARM-based processor".
+
+## Updating PowerToys
+
+PowerToys checks for updates automatically. When an update is available, you'll see a notification in the PowerToys Settings window.
+
+- **WinGet**: Run `winget upgrade Microsoft.PowerToys -s winget` or `winget upgrade --all`
+- **Microsoft Store**: Updates through the Store automatically
+- **Direct download**: Download and run the new installer — it upgrades your existing installation in place
+
+<Info>
+  Your settings and configurations are preserved across updates. PowerToys stores settings in `%LOCALAPPDATA%\Microsoft\PowerToys\`.
+</Info>

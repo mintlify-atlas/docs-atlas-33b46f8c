@@ -1,0 +1,161 @@
+---
+title: "Advanced Paste"
+description: "Transform clipboard content before pasting — strip formatting, convert to Markdown or JSON, and use AI to reshape text in any custom format."
+keywords: ["advanced paste", "clipboard", "paste as plain text", "paste markdown", "ai paste"]
+---
+
+Advanced Paste intercepts the paste action and lets you choose how clipboard content is transformed before it reaches the target application. You can paste as plain text, convert to Markdown or JSON, or describe a custom transformation and have an AI model apply it.
+
+## Activating Advanced Paste
+
+Enable Advanced Paste in **PowerToys Settings → Advanced Paste → Enable Advanced Paste**.
+
+| Action | Default shortcut |
+|---|---|
+| Open Advanced Paste menu | `Win+Shift+V` |
+| Paste as plain text (direct) | `Win+Ctrl+Alt+V` |
+
+You can change both shortcuts in settings.
+
+## Using the paste menu
+
+Press `Win+Shift+V` to open the Advanced Paste overlay. The overlay shows the available paste formats for the current clipboard content. Use arrow keys or mouse to select a format, then press `Enter` (or click) to paste.
+
+<Tip>
+Assign individual shortcuts directly to your most-used paste formats so you can bypass the menu entirely. Configure these in **PowerToys Settings → Advanced Paste → Actions**.
+</Tip>
+
+## Paste formats
+
+### Paste as plain text
+
+Strips all rich formatting — bold, italic, colors, fonts, hyperlinks, and table structure — leaving only the raw text content. Useful when copying from a browser or Word document into a plain-text editor, email compose box, or terminal.
+
+**Direct shortcut:** `Win+Ctrl+Alt+V` (default, configurable)
+
+### Paste as Markdown
+
+Converts HTML clipboard content to Markdown syntax. Headings, bold, italic, links, lists, and code blocks are all translated.
+
+**Example:**
+
+<CodeGroup>
+```html Input (HTML from clipboard)
+<h1>Title</h1>
+<p>This is <strong>bold</strong> and <em>italic</em>.</p>
+<ul><li>Item one</li><li>Item two</li></ul>
+```
+
+```markdown Output (pasted as Markdown)
+# Title
+
+This is **bold** and *italic*.
+
+- Item one
+- Item two
+```
+</CodeGroup>
+
+### Paste as JSON
+
+Attempts to parse or reformat clipboard content as valid, pretty-printed JSON. Useful when copying compact JSON from an API response or log file and needing to paste a readable version into a document or editor.
+
+**Example:**
+
+<CodeGroup>
+```text Input
+{"name":"Alice","age":30,"active":true}
+```
+
+```json Output (pasted as JSON)
+{
+  "name": "Alice",
+  "age": 30,
+  "active": true
+}
+```
+</CodeGroup>
+
+## AI-powered paste
+
+Advanced Paste can use an AI language model to transform your clipboard content based on a free-text description you type. You describe what you want — the AI generates the output, and Advanced Paste pastes it.
+
+### Requirements
+
+AI-powered paste requires an OpenAI API key (or a compatible endpoint). No data is sent to Microsoft — requests go directly from your machine to the AI provider you configure.
+
+<Steps>
+  <Step title="Get an API key">
+    Create an account at [platform.openai.com](https://platform.openai.com) and generate an API key.
+  </Step>
+  <Step title="Enter your API key in PowerToys">
+    Go to **PowerToys Settings → Advanced Paste → AI model** and paste your API key.
+  </Step>
+  <Step title="Choose your model">
+    Select the model you want to use (for example, `gpt-4o` or `gpt-4o-mini`). Faster, cheaper models work well for most formatting tasks.
+  </Step>
+</Steps>
+
+### Using AI paste
+
+<Steps>
+  <Step title="Copy content to clipboard">
+    Copy text, code, or any other content you want to transform.
+  </Step>
+  <Step title="Open Advanced Paste">
+    Press `Win+Shift+V`.
+  </Step>
+  <Step title="Describe the transformation">
+    In the text input, type what you want — for example:
+    - `Convert this CSV to a Markdown table`
+    - `Translate to Spanish`
+    - `Summarize in three bullet points`
+    - `Format as a Python list of strings`
+  </Step>
+  <Step title="Preview (optional)">
+    If **Show preview** is enabled in settings, the AI result appears in a preview window before pasting. Review it, then click **Paste** or press `Enter`.
+  </Step>
+  <Step title="Paste">
+    The transformed content is inserted at your cursor position.
+  </Step>
+</Steps>
+
+<Note>
+The **Show preview** setting displays the AI result for review before pasting. Enabling preview does not consume extra AI credits — the same response is shown in the preview that gets pasted.
+</Note>
+
+### AI paste examples
+
+| Prompt | Input | Output |
+|---|---|---|
+| `Convert to bullet points` | Paragraph of text | Bulleted list |
+| `Format as SQL INSERT` | CSV rows | SQL INSERT statements |
+| `Translate to French` | English text | French translation |
+| `Convert to camelCase` | `my_variable_name` | `myVariableName` |
+| `Extract all URLs` | Mixed text with links | List of URLs only |
+
+## Custom paste formats
+
+You can define your own named paste formats that appear in the Advanced Paste menu. Each custom format has a name and a prompt that tells the AI how to transform the content.
+
+<Steps>
+  <Step title="Open custom format settings">
+    Go to **PowerToys Settings → Advanced Paste → Custom formats**.
+  </Step>
+  <Step title="Add a format">
+    Click **Add format** and enter a name and the AI prompt. Example — name: `SQL Insert`, prompt: `Convert this data to a SQL INSERT statement`.
+  </Step>
+  <Step title="Optionally assign a shortcut">
+    Assign a direct keyboard shortcut to activate this format without opening the menu.
+  </Step>
+</Steps>
+
+## Keyboard shortcuts reference
+
+| Action | Default shortcut |
+|---|---|
+| Open Advanced Paste menu | `Win+Shift+V` |
+| Paste as plain text (direct) | `Win+Ctrl+Alt+V` |
+| Navigate menu items | `↑` / `↓` |
+| Execute selected format | `Enter` |
+| Dismiss menu | `Esc` |

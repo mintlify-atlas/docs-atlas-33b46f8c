@@ -1,0 +1,349 @@
+---
+title: 'Module interface'
+description: 'Reference for the PowertoyModuleIface abstract C++ class that every PowerToys module DLL must implement.'
+keywords: ['module interface', 'PowertoyModuleIface', 'powertoy_create', 'DLL', 'C++', 'hotkeys', 'GPO']
+---
+
+Every PowerToys utility is packaged as a DLL that exports a single factory function and implements the `PowertoyModuleIface` abstract C++ class. The runner discovers, loads, and manages modules entirely through this interface.
+
+The canonical source of truth is [`src/modules/interface/powertoy_module_interface.h`](https://github.com/microsoft/PowerToys/blob/main/src/modules/interface/powertoy_module_interface.h).
+
+## Full interface definition
+
+```cpp
+// src/modules/interface/powertoy_module_interface.h
+
+class PowertoyModuleIface
+{
+public:
+    /* Describes a hotkey which can trigger an action in the PowerToy */
+    struct Hotkey
+    {
+        bool win = false;
+        bool ctrl = false;
+        bool shift = false;
+        bool alt = false;
+        unsigned char key = 0;
+        // The id is used to identify the hotkey in the module.
+        // The order in the module interface must match the order in settings.
+        int id = 0;
+        // Currently only used by AdvancedPaste to control settings visibility.
+        bool isShown = true;
+
+        std::strong_ordering operator<=>(const Hotkey& other) const;
+        bool operator==(const Hotkey& other) const;
+    };
+
+    struct HotkeyEx
+    {
+        WORD modifiersMask = 0;
+        WORD vkCode = 0;
+        int id = 0;
+    };
+
+    /* Returns the localized name of the PowerToy */
+    virtual const wchar_t* get_name() = 0;
+    /* Returns the non-localized ID; cached by the runner */
+    virtual const wchar_t* get_key() = 0;
+    /* Fills a buffer with JSON configuration. Returns false if buffer is too small. */
+    virtual bool get_config(wchar_t* buffer, int* buffer_size) = 0;
+    /* Applies updated configuration values from the Settings editor */
+    virtual void set_config(const wchar_t* config) = 0;
+    /* Called when the user clicks a custom action button in the Settings editor */
+    virtual void call_custom_action(const wchar_t* /*action*/){};
+    /* Enables the PowerToy */
+    virtual void enable() = 0;
+    /* Disables the PowerToy; should free as much memory as possible */
+    virtual void disable() = 0;
+    /* Returns whether the PowerToy is currently enabled */
+    virtual bool is_enabled() = 0;
+    /* Frees all memory and deletes the PowerToy object */
+    virtual void destroy() = 0;
+
+    /* Returns the number of hotkeys and fills the buffer up to its size.
+     * Called even when the module is disabled.
+     */
+    virtual size_t get_hotkeys(Hotkey* /*buffer*/, size_t /*buffer_size*/)
+    {
+        return 0;
+    }
+
+    virtual std::optional<HotkeyEx> GetHotkeyEx()
+    {
+        return std::nullopt;
+    }
+
+    virtual void OnHotkeyEx() {}
+
+    /* Called when a registered hotkey is pressed.
+     * Return true to swallow the key press.
+     * Called even when the module is disabled.
+     */
+    virtual bool on_hotkey(size_t /*hotkeyId*/)
+    {
+        return false;
+    }
+
+    virtual void send_settings_telemetry() {}
+
+    virtual bool is_enabled_by_default() const { return true; }
+
+    /* Override to return the GPO policy value for this module */
+    virtual powertoys_gpo::gpo_rule_configured_t gpo_policy_enabled_configuration()
+    {
+        return powertoys_gpo::gpo_rule_configured_not_configured;
+    }
+
+    // Flag used by modules like AdvancedPaste that generate synthetic inputs.
+    const static inline ULONG_PTR CENTRALIZED_KEYBOARD_HOOK_DONT_TRIGGER_FLAG = 0x110;
+};
+
+/* Factory function typedef — each DLL must export this as powertoy_create() */
+typedef PowertoyModuleIface*(__cdecl* powertoy_create_func)();
+```
+
+## Factory function
+
+<ParamField path="powertoy_create" type="PowertoyModuleIface*">
+  The DLL entry point called by the runner to instantiate the module. Must be exported with C linkage:
+
+  ```cpp
+  extern "C" __declspec(dllexport) PowertoyModuleIface* __cdecl powertoy_create()
+  ```
+
+  - Called exactly once before any call to `destroy()`.
+  - The returned object must be in the **disabled** state; the runner calls `enable()` separately.
+  - Return `nullptr` on failure.
+</ParamField>
+
+## Method reference
+
+### Identity
+
+<ParamField path="get_name" type="const wchar_t*">
+  Returns the **localized** display name of the PowerToy (e.g., `L"Color Picker"`). The value is cached by the runner after the first call.
+</ParamField>
+
+<ParamField path="get_key" type="const wchar_t*">
+  Returns the **non-localized** stable identifier used as a registry key and settings file key (e.g., `L"ColorPicker"`). The runner caches this value. Use this key consistently across the module DLL, settings library, and runner registration.
+</ParamField>
+
+### Configuration
+
+<ParamField path="get_config" type="bool">
+  Fills `buffer` with a JSON string describing the module's current configuration.
+
+  ```cpp
+  virtual bool get_config(wchar_t* buffer, int* buffer_size) = 0;
+  ```
+
+  - If `buffer` is `nullptr` or too small, writes the required size into `*buffer_size` and returns `false`.
+  - Returns `true` on success.
+
+  The runner calls this method in a two-pass pattern:
+
+  ```cpp
+  // From src/runner/powertoy_module.cpp
+  int size = 0;
+  pt_module->get_config(nullptr, &size);   // first pass: get required size
+  std::wstring result;
+  result.resize(static_cast<size_t>(size) - 1);
+  pt_module->get_config(result.data(), &size);  // second pass: fill buffer
+  return json::JsonObject::Parse(result);
+  ```
+</ParamField>
+
+<ParamField path="set_config" type="void">
+  Applies updated settings received from the Settings UI. The runner calls this after the user saves changes.
+
+  ```cpp
+  virtual void set_config(const wchar_t* config) = 0;
+  ```
+
+  `config` is a JSON string. This is a good place to persist the settings to disk and apply them immediately.
+</ParamField>
+
+<ParamField path="call_custom_action" type="void">
+  Invoked when the user clicks a custom action button defined in the Settings page for this module (e.g., to launch a bespoke editor dialog).
+
+  ```cpp
+  virtual void call_custom_action(const wchar_t* action) {}
+  ```
+
+  `action` is a JSON string describing which action was triggered. The default implementation is a no-op.
+</ParamField>
+
+### Lifecycle
+
+<ParamField path="enable" type="void" required>
+  Starts the PowerToy. Called by the runner after `powertoy_create()` when the user has the module enabled, and again any time the user re-enables it in settings.
+</ParamField>
+
+<ParamField path="disable" type="void" required>
+  Stops the PowerToy. Should release as much memory as possible. Called when the user disables the module, and again just before `destroy()` during shutdown.
+</ParamField>
+
+<ParamField path="is_enabled" type="bool" required>
+  Returns `true` if the module is currently active. The runner uses this to reflect state in the settings UI and tray menu.
+</ParamField>
+
+<ParamField path="is_enabled_by_default" type="bool">
+  Returns whether the module should be enabled on first launch. Defaults to `true`.
+</ParamField>
+
+<ParamField path="destroy" type="void" required>
+  Frees all resources and deletes `this`. After `destroy()` returns, the runner calls `FreeLibrary()` on the DLL handle. Never call any interface method after `destroy()`.
+</ParamField>
+
+### Hotkeys
+
+<ParamField path="get_hotkeys" type="size_t">
+  Returns the total number of hotkeys registered by the module and fills `buffer` up to `buffer_size` entries.
+
+  ```cpp
+  virtual size_t get_hotkeys(Hotkey* buffer, size_t buffer_size)
+  {
+      return 0;  // default: no hotkeys
+  }
+  ```
+
+  - Called even when the module is disabled.
+  - Called again after `set_config()` to pick up hotkey changes.
+  - The `Hotkey::id` field and array order must be consistent with the Settings UI's `IHotkeyConfig` implementation.
+</ParamField>
+
+<ParamField path="on_hotkey" type="bool">
+  Called by the centralized keyboard hook when one of the module's registered hotkeys is pressed.
+
+  ```cpp
+  virtual bool on_hotkey(size_t hotkeyId)
+  {
+      return false;  // default: do not swallow the key press
+  }
+  ```
+
+  - `hotkeyId` is the array index from the last `get_hotkeys()` call.
+  - Return `true` to swallow the key press (prevent it from reaching other applications).
+  - Called even when the module is disabled.
+</ParamField>
+
+<ParamField path="GetHotkeyEx" type="std::optional<HotkeyEx>">
+  Alternative hotkey registration using a `WORD` modifiers mask and virtual key code. Used by modules that register via `RegisterHotKey` rather than the low-level keyboard hook. Returns `std::nullopt` by default.
+</ParamField>
+
+<ParamField path="OnHotkeyEx" type="void">
+  Called when the `HotkeyEx` hotkey fires. Companion to `GetHotkeyEx()`.
+</ParamField>
+
+### Group Policy
+
+<ParamField path="gpo_policy_enabled_configuration" type="gpo_rule_configured_t">
+  Returns the GPO policy state for this module, read from the registry via `src/common/utils/gpo.h`.
+
+  ```cpp
+  virtual powertoys_gpo::gpo_rule_configured_t gpo_policy_enabled_configuration()
+  {
+      return powertoys_gpo::gpo_rule_configured_not_configured;
+  }
+  ```
+
+  Possible return values from `powertoys_gpo::gpo_rule_configured_t`:
+
+  | Value | Meaning |
+  |---|---|
+  | `gpo_rule_configured_not_configured` | No policy set; user setting applies |
+  | `gpo_rule_configured_enabled` | Policy forces the module **on** |
+  | `gpo_rule_configured_disabled` | Policy forces the module **off** |
+
+  When this returns anything other than `gpo_rule_configured_not_configured`, the runner skips checking the user setting and the Settings UI locks the toggle.
+</ParamField>
+
+## Module runtime lifecycle
+
+<Steps>
+  <Step title="Load DLL">
+    The runner calls `LoadLibraryW()` with the module's DLL path (e.g., `PowerToys.ColorPicker.dll`). See `load_powertoy()` in `src/runner/powertoy_module.cpp`.
+  </Step>
+  <Step title="Resolve factory">
+    `GetProcAddress(handle, "powertoy_create")` resolves the exported factory function.
+  </Step>
+  <Step title="Create object">
+    The runner calls `powertoy_create()` to obtain a `PowertoyModuleIface*`. The returned object must be disabled.
+  </Step>
+  <Step title="Cache identity">
+    `get_name()` and `get_key()` are called once and their results cached.
+  </Step>
+  <Step title="Register hotkeys">
+    `get_hotkeys()` (and `GetHotkeyEx()`) are called to register the module's shortcuts with `CentralizedKeyboardHook`.
+  </Step>
+  <Step title="Enable (if applicable)">
+    If the module is marked as enabled in settings and not blocked by GPO, `enable()` is called.
+  </Step>
+  <Step title="Running">
+    The runner dispatches `enable()`, `disable()`, `is_enabled()`, `get_config()`, `set_config()`, `call_custom_action()`, and `on_hotkey()` in response to user actions and settings changes.
+  </Step>
+  <Step title="Shutdown">
+    On exit, the runner calls `disable()` then `destroy()`, then `FreeLibrary()` on the DLL handle.
+  </Step>
+</Steps>
+
+## How the runner loads module DLLs
+
+The runner maintains a hard-coded list of known module DLL paths in `src/runner/main.cpp`:
+
+```cpp
+std::vector<std::wstring_view> knownModules = {
+    L"PowerToys.FancyZonesModuleInterface.dll",
+    L"PowerToys.powerpreview.dll",
+    L"WinUI3Apps/PowerToys.ImageResizerExt.dll",
+    L"PowerToys.KeyboardManager.dll",
+    L"PowerToys.Launcher.dll",
+    L"WinUI3Apps/PowerToys.PowerRenameExt.dll",
+    L"PowerToys.ShortcutGuideModuleInterface.dll",
+    L"PowerToys.ColorPicker.dll",
+    L"PowerToys.AwakeModuleInterface.dll",
+    L"PowerToys.FindMyMouse.dll",
+    // ... (more modules)
+};
+```
+
+Each entry is loaded via `load_powertoy()` in `src/runner/powertoy_module.cpp`:
+
+```cpp
+PowertoyModule load_powertoy(const std::wstring_view filename)
+{
+    auto handle = winrt::check_pointer(LoadLibraryW(filename.data()));
+    auto create = reinterpret_cast<powertoy_create_func>(
+        GetProcAddress(handle, "powertoy_create"));
+    if (!create)
+    {
+        FreeLibrary(handle);
+        winrt::throw_last_error();
+    }
+    auto pt_module = create();
+    if (!pt_module)
+    {
+        FreeLibrary(handle);
+        winrt::throw_hresult(winrt::hresult(E_POINTER));
+    }
+    return PowertoyModule(pt_module, handle);
+}
+```
+
+`PowertoyModule` (declared in `src/runner/powertoy_module.h`) is a RAII wrapper that calls `destroy()` via `PowertoyModuleDeleter` and `FreeLibrary` via `PowertoyModuleDLLDeleter` when it goes out of scope.
+
+<Note>
+WinUI 3-based modules are placed in the `WinUI3Apps/` subdirectory to keep their self-contained .NET runtime and WinAppSDK DLLs isolated from the root module folder.
+</Note>
+
+## Implementing a new module
+
+See `tools/project_template/ModuleTemplate` in the repository for a minimal, no-op implementation that satisfies all pure-virtual requirements.
+
+Key checklist:
+
+- Export `powertoy_create()` with `extern "C" __declspec(dllexport)`.
+- Return the object in the disabled state from `powertoy_create()`.
+- Keep `get_key()` stable across versions — it is used as a settings file key.
+- Ensure `Hotkey` array order from `get_hotkeys()` matches `IHotkeyConfig::GetAllHotkeyAccessors()` in the Settings UI library.
+- Override `gpo_policy_enabled_configuration()` to read the correct registry path for your module.

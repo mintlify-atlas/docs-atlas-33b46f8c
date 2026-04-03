@@ -1,0 +1,103 @@
+---
+title: "Command Palette"
+description: "A keyboard-driven command launcher for apps, files, settings, and Windows actions — fully extensible via plugins."
+keywords: ["command palette", "launcher", "keyboard", "search", "powertoys"]
+---
+
+Command Palette is a fast, keyboard-driven launcher that lets you search for and execute commands without touching the mouse. You can launch applications, open files, change Windows settings, run system commands, and more — all from a single, configurable overlay.
+
+## Activating Command Palette
+
+Enable Command Palette in **PowerToys Settings → Command Palette → Enable Command Palette**.
+
+| Action | Default shortcut |
+|---|---|
+| Open Command Palette | `Win+Alt+Space` |
+| Close / dismiss | `Esc` |
+
+You can change the activation shortcut in **PowerToys Settings → Command Palette → Activation shortcut**.
+
+## Searching and navigating
+
+When the palette opens, start typing immediately. Results appear as you type, ranked by relevance.
+
+| Action | Key |
+|---|---|
+| Move selection down | `↓` or `Tab` |
+| Move selection up | `↑` or `Shift+Tab` |
+| Confirm / execute selection | `Enter` |
+| Open selected item as administrator | `Ctrl+Shift+Enter` |
+| Dismiss palette | `Esc` |
+| Go back to previous view | `Backspace` (when input is empty) |
+
+Results are grouped by type — for example, applications appear separately from settings and system commands. Use the arrow keys to move across groups or type more of your query to narrow the results.
+
+## Built-in commands and actions
+
+Command Palette includes several built-in command types without requiring any extra setup:
+
+<AccordionGroup>
+  <Accordion title="Applications">
+    Search for any installed application by name. Matching is fuzzy, so typing `"cod"` will find `Visual Studio Code`. Press `Enter` to launch, or `Ctrl+Shift+Enter` to run as administrator.
+  </Accordion>
+  <Accordion title="Files and folders">
+    Search for files and folders across your system. Results include recently accessed items. Press `Enter` to open, or use the context menu (`→`) to see additional actions like "Open containing folder" or "Copy path".
+  </Accordion>
+  <Accordion title="Windows Settings pages">
+    Type a Settings category name (for example, `"Bluetooth"` or `"Display"`) to jump directly to the relevant Settings page.
+  </Accordion>
+  <Accordion title="System commands">
+    Built-in system actions include:
+
+    | Command | Example query |
+    |---|---|
+    | Lock the screen | `Lock` |
+    | Sign out | `Sign out` |
+    | Shut down | `Shut down` |
+    | Restart | `Restart` |
+    | Sleep | `Sleep` |
+    | Empty Recycle Bin | `Recycle Bin` |
+  </Accordion>
+  <Accordion title="Shell / run commands">
+    Prefix your query with `>` to run a command directly in a shell. For example, `> ping google.com` opens a terminal and runs the command.
+  </Accordion>
+</AccordionGroup>
+
+## Extension / plugin system
+
+Command Palette is extensible. Plugins add new result types, actions, and search sources to the palette. Each plugin can be enabled or disabled independently in **PowerToys Settings → Command Palette → Plugins**.
+
+### Available plugins
+
+| Plugin | What it adds |
+|---|---|
+| Applications | Installed app search and launch |
+| Files | File system search |
+| Windows Settings | Jump to Settings pages |
+| System Commands | Lock, sleep, shut down, restart |
+| URI Handler | Open URLs directly (`https://`, `ms-settings://`, etc.) |
+| Registry | Browse and search registry keys |
+
+### Plugin activation keywords
+
+Some plugins support an **activation keyword** — a prefix that directs your query to a specific plugin. For example, typing `>` followed by a command routes your input to the Shell plugin. You can configure keywords per-plugin in **PowerToys Settings → Command Palette → Plugins**.
+
+<Tip>
+If results from one plugin are cluttering your view, set a unique activation keyword for that plugin so it only activates when you explicitly invoke it.
+</Tip>
+
+## Customization options
+
+Access all Command Palette settings in **PowerToys Settings → Command Palette**.
+
+| Setting | Description |
+|---|---|
+| Activation shortcut | The global hotkey to open the palette |
+| Maximum results to show | Cap the number of results shown at once |
+| Show on monitor with mouse | Open the palette on whichever monitor your cursor is on |
+| Theme | Match Windows theme, or force light/dark |
+| Plugin management | Enable, disable, and configure individual plugins |
+
+<Note>
+Command Palette is the successor to PowerToys Run, with a more extensible architecture and a richer built-in command set. PowerToys Run remains available but is in maintenance mode.
+</Note>

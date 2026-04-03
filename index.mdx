@@ -1,97 +1,54 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Microsoft PowerToys"
+description: "A collection of Windows utilities that help power users customize and streamline their Windows experience."
 ---
 
-## Setting up
+Microsoft PowerToys is an open-source set of utilities for Windows power users. With over 30 tools covering window management, productivity, file operations, and system customization, PowerToys helps you get more out of every workday.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install PowerToys on your Windows machine using WinGet, Microsoft Store, or direct download.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Getting Started" icon="rocket" href="/getting-started">
+    Enable utilities, configure hotkeys, and customize your setup in minutes.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="All Utilities" icon="grid-2" href="/utilities/overview">
+    Browse all 30+ utilities and find the right tools for your workflow.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Contributing" icon="code-pull-request" href="/contributing/setup">
+    Set up a development environment and start contributing to PowerToys.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Core utilities
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="FancyZones" icon="table-layout" href="/utilities/fancyzones">
+    Create custom window layouts and snap windows to precise zones on any screen.
+  </Card>
+  <Card title="Command Palette" icon="terminal" href="/utilities/command-palette">
+    Launch apps, run commands, and search anything from a single keyboard shortcut.
+  </Card>
+  <Card title="PowerToys Run" icon="magnifying-glass" href="/utilities/powertoys-run">
+    A fast application launcher and search utility with plugin support.
+  </Card>
+  <Card title="Keyboard Manager" icon="keyboard" href="/utilities/keyboard-manager">
+    Remap keys and create custom keyboard shortcuts system-wide.
+  </Card>
+  <Card title="Advanced Paste" icon="clipboard" href="/utilities/advanced-paste">
+    Transform clipboard content with formatting options and AI-powered paste modes.
+  </Card>
+  <Card title="Color Picker" icon="eye-dropper" href="/utilities/color-picker">
+    Sample any color from your screen and copy it in your preferred format.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Quick install
 
-## Need inspiration?
+```powershell
+winget install Microsoft.PowerToys -s winget
+```
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Note>
+  PowerToys requires Windows 10 version 1903 or later. Windows 11 is fully supported.
+</Note>

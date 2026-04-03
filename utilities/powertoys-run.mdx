@@ -1,0 +1,214 @@
+---
+title: "PowerToys Run"
+description: "A fast application launcher and search utility with a rich plugin ecosystem for calculations, shell commands, web searches, and more."
+keywords: ["powertoys run", "launcher", "alt+space", "plugins", "search", "calculator"]
+---
+
+PowerToys Run is a quick launcher and search tool that lets you open applications, run calculations, search the web, execute shell commands, and more — all from a single keyboard shortcut. It uses an extensible plugin architecture so each type of result is handled by a dedicated plugin.
+
+<Note>
+PowerToys Run is in maintenance mode. New launcher development has moved to [Command Palette](/utilities/command-palette), which offers a richer plugin system. PowerToys Run continues to receive bug fixes.
+</Note>
+
+## Activating PowerToys Run
+
+Enable PowerToys Run in **PowerToys Settings → PowerToys Run → Enable PowerToys Run**.
+
+| Action | Default shortcut |
+|---|---|
+| Open PowerToys Run | `Alt+Space` |
+| Close / dismiss | `Esc` |
+| Open as administrator | `Ctrl+Shift+Enter` |
+| Open containing folder | `Ctrl+Shift+E` |
+| Copy path to clipboard | `Ctrl+C` |
+
+## Navigating results
+
+| Action | Key |
+|---|---|
+| Move to next result | `↓` or `Tab` |
+| Move to previous result | `↑` or `Shift+Tab` |
+| Execute selected result | `Enter` |
+| Open result context menu | `Shift+Enter` |
+| Clear query | `Ctrl+A` then `Delete` |
+
+## Built-in plugins
+
+PowerToys Run ships with many plugins enabled by default. Each plugin handles a distinct type of query.
+
+### Program search
+
+Searches installed applications and executables. No activation keyword is needed — any unrecognized query falls through to program search.
+
+```text
+visual studio
+notepad
+chrome
+```
+
+### Calculator
+
+Evaluates mathematical expressions. Activate with `=` (the default action keyword).
+
+```text
+= 2 + 2
+= sqrt(144)
+= sin(30)
+= 15% of 240
+```
+
+Results are copied to the clipboard when you press `Enter`.
+
+### Unit converter
+
+Converts between units of measurement. The default action keyword is `%%`.
+
+```text
+%% 5 km in miles
+%% 100 fahrenheit in celsius
+%% 1 GiB in MiB
+```
+
+### Time and date
+
+Queries the current time, date, and timezone information. The default action keyword is `&`.
+
+```text
+& time
+& date
+& UTC
+& epoch
+```
+
+### Shell / run command
+
+Runs a command in a shell window. The default action keyword is `>`.
+
+```text
+> ping 8.8.8.8
+> ipconfig /all
+> powershell Get-Process
+```
+
+### Web search
+
+Opens a web search in your default browser. The default action keyword is `?`.
+
+```text
+? powertoys documentation
+? how to center a div
+```
+
+### Windows Settings search
+
+Finds Settings pages by name. The default action keyword is `$`.
+
+```text
+$ bluetooth
+$ display resolution
+$ startup apps
+```
+
+### Registry
+
+Browses and searches Windows Registry keys. The default action keyword is `:`.
+
+```text
+: HKEY_LOCAL_MACHINE\SOFTWARE
+: HKCU\Software\Microsoft
+```
+
+### File system / folder search
+
+Searches folders by path. The default action keyword is `\`.
+
+```text
+\ C:\Users\
+\ %APPDATA%
+```
+
+### Window Walker
+
+Switches to an already-open window. The default action keyword is `<`.
+
+```text
+< chrome
+< explorer
+```
+
+### System commands
+
+Executes system-level actions. The default action keyword is `!`.
+
+```text
+! shutdown
+! restart
+! sleep
+! lock
+! empty recycle bin
+```
+
+### OneNote
+
+Searches OneNote pages and notebooks. No setup required if OneNote is installed; uses the default action keyword `o:`.
+
+```text
+o: meeting notes
+o: project plan
+```
+
+### Value Generator
+
+Generates GUIDs, hashes, and other computed values. The default action keyword is `#`.
+
+```text
+# guid
+# md5 hello
+# sha256 hello
+```
+
+## Plugin activation keywords
+
+Each plugin has a configurable action keyword that routes your query to it directly. You can view and change keywords in **PowerToys Settings → PowerToys Run → Plugins**.
+
+| Plugin | Default keyword | Example |
+|---|---|---|
+| Calculator | `=` | `= 100 / 4` |
+| Unit Converter | `%%` | `%% 10 miles in km` |
+| Time and Date | `&` | `& time` |
+| Shell | `>` | `> ping google.com` |
+| Web Search | `?` | `? OpenAI docs` |
+| Windows Settings | `$` | `$ network` |
+| Registry | `:` | `: HKCU\Software` |
+| Folder | `\` | `\ D:\Projects` |
+| Window Walker | `<` | `< terminal` |
+| System Commands | `!` | `! lock` |
+| Value Generator | `#` | `# guid` |
+| OneNote | `o:` | `o: standup` |
+
+<Tip>
+Set a plugin's action keyword to an empty string to make it **global** — your query always searches that plugin along with others. Setting a non-empty keyword makes the plugin activate only when you type that prefix.
+</Tip>
+
+## Configuring plugins
+
+Open **PowerToys Settings → PowerToys Run → Plugins** to:
+
+- Enable or disable individual plugins
+- Change a plugin's action keyword
+- Set result priority (weight) to control how high a plugin's results appear
+- Configure plugin-specific options (for example, choosing which drives the Indexer plugin scans)
+
+## Community plugins
+
+PowerToys Run supports third-party plugins. Install them by placing the plugin folder in:
+
+```text
+%LOCALAPPDATA%\Microsoft\PowerToys\PowerToys Run\Plugins\
+```
+
+After adding a plugin, restart PowerToys. The new plugin appears in the Plugins list in settings. Community plugins are available on GitHub — search for `PowerToys Run plugin` to find a growing catalog.
+
+<Warning>
+Only install community plugins from sources you trust. Plugins run in the PowerToys process and have access to your system. Review the plugin's source code or reputation before installing.
+</Warning>

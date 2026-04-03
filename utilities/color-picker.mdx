@@ -1,0 +1,105 @@
+---
+title: "Color Picker"
+description: "Sample any color from anywhere on your screen and copy it to the clipboard in HEX, RGB, HSL, and many other formats."
+keywords: ["color picker", "pick color", "hex color", "rgb", "hsl", "screen color", "design"]
+---
+
+Color Picker is a system-wide color sampling tool. Activate it with a hotkey, click any pixel on screen, and the color value is copied to your clipboard in the format of your choice. A magnified zoom view helps you pick precise pixel colors, and a built-in editor stores your color history.
+
+## Activating Color Picker
+
+Enable Color Picker in **PowerToys Settings → Color Picker → Enable Color Picker**.
+
+| Action | Default shortcut |
+|---|---|
+| Activate Color Picker | `Win+Shift+C` |
+| Confirm and copy color | Left-click |
+| Cancel / exit | `Esc` or Right-click |
+
+## Picking a color
+
+<Steps>
+  <Step title="Activate Color Picker">
+    Press `Win+Shift+C`. Your cursor changes to a color-picking crosshair and a small magnified preview appears next to it.
+  </Step>
+  <Step title="Aim at the pixel you want">
+    Move the cursor over the area. The magnifier zooms in so you can select exact pixels.
+  </Step>
+  <Step title="Click to capture">
+    Left-click to capture the color. The value is copied to your clipboard in your configured output format.
+  </Step>
+</Steps>
+
+<Tip>
+Hold `Shift` while Color Picker is active to activate a larger zoom level for sub-pixel precision work.
+</Tip>
+
+After clicking, the Color Picker editor opens (if configured to do so), showing the captured color, its value in multiple formats, and your recent color history.
+
+## Output formats
+
+You can configure which format is copied to the clipboard when you pick a color. Set this in **PowerToys Settings → Color Picker → Copied color format**.
+
+| Format | Example output |
+|---|---|
+| HEX | `#1A73E8` |
+| HEX (uppercase) | `#1A73E8` |
+| RGB | `rgb(26, 115, 232)` |
+| HSL | `hsl(217, 81%, 51%)` |
+| HSV | `hsv(217, 89%, 91%)` |
+| CMYK | `cmyk(89%, 50%, 0%, 9%)` |
+| HSI | `hsi(217, 72%, 36%)` |
+| HWB | `hwb(217, 10%, 9%)` |
+| NCol | `B57%, 10%, 9%` |
+| CIE LAB | `CIELab(48, 10, -55)` |
+| CIE XYZ | `CIEXyz(17, 16, 75)` |
+| VEC4 | `(0.102f, 0.451f, 0.910f, 1f)` |
+| Decimal | `1734120` |
+| HEX integer | `0x1A73E8` |
+
+<Tip>
+You can enable **multiple output formats** simultaneously. Each additional format is appended to the clipboard, separated by newlines. This is useful when you need HEX and RGB at the same time.
+</Tip>
+
+## The Color Picker editor
+
+After capturing a color (or if you open Color Picker in **Editor** mode from settings), the editor window opens.
+
+The editor shows:
+
+- A large swatch of the captured color
+- The color value in all configured formats — click any value to copy it
+- A color spectrum slider and an adjustable hue/saturation grid so you can tweak the color
+- Your **color history** — all previously picked colors in this session, with the ability to pin favorites
+
+### Navigating the editor
+
+| Action | Key |
+|---|---|
+| Open Color Picker editor directly | `Win+Shift+C` (when "Open editor" mode is set) |
+| Copy a color format value | Click the value |
+| Remove a color from history | Click the × on the swatch |
+| Navigate history | Arrow keys |
+| Close editor | `Esc` or close the window |
+
+## Configuring Color Picker
+
+All settings are in **PowerToys Settings → Color Picker**.
+
+| Setting | Description |
+|---|---|
+| Activation behavior | Choose between opening just the picker, the editor only, or picker then editor |
+| Copied color format | The primary format copied to clipboard on pick |
+| Additional formats | Extra formats shown in the editor |
+| Show color name | Display the nearest named color (for example, "SteelBlue") |
+| Color history limit | Maximum number of past colors to retain |
+
+## Keyboard shortcuts reference
+
+| Action | Shortcut |
+|---|---|
+| Activate Color Picker | `Win+Shift+C` |
+| Confirm selection (copy color) | Left-click |
+| Cancel Color Picker | `Esc` or Right-click |
+| Navigate results in editor | Arrow keys |
+| Copy a specific color format | Click the value in the editor |

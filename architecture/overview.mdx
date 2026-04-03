@@ -1,0 +1,133 @@
+---
+title: 'Architecture overview'
+description: 'High-level system architecture of Microsoft PowerToys, covering the runner, settings UI, modules, common libraries, and installer.'
+keywords: ['architecture', 'powertoys', 'runner', 'modules', 'settings', 'IPC', 'named pipes']
+---
+
+PowerToys is structured as a host process (the runner) that dynamically loads individual utility DLLs (modules), with a separate settings application communicating over named pipes. This document describes each major component and how they fit together.
+
+## Major components
+
+<Columns cols={2}>
+  <Card title="Runner (PowerToys.exe)" icon="play" href="/architecture/runner">
+    The main executable. Loads module DLLs, manages the system tray icon, registers global hotkeys, and bridges modules with the settings UI.
+  </Card>
+  <Card title="Settings UI" icon="settings" href="/architecture/settings-system">
+    A WinUI 3 / .NET unpackaged desktop application. Communicates with the runner over Windows named pipes using JSON messages.
+  </Card>
+  <Card title="Modules" icon="puzzle" href="/architecture/module-interface">
+    Individual utility DLLs (FancyZones, Color Picker, PowerRename, etc.) each implementing `PowertoyModuleIface`. Loaded and managed by the runner.
+  </Card>
+  <Card title="Common libraries" icon="library">
+    Shared code in `src/common/` covering logging (spdlog), IPC primitives, settings helpers, DPI awareness, telemetry (ETW), and more.
+  </Card>
+  <Card title="Installer" icon="package">
+    WiX 5-based bootstrapper (EXE) wrapping an MSI. Supports per-user (`%LOCALAPPDATA%\PowerToys`) and per-machine (`Program Files\PowerToys`) installations.
+  </Card>
+</Columns>
+
+## Source layout
+
+```
+src/
+├── runner/          # PowerToys.exe — module loader, tray icon, hotkey management
+├── settings-ui/     # WinUI 3 settings application and view-models
+├── modules/         # One subfolder per PowerToy utility
+│   └── interface/   # powertoy_module_interface.h — the shared C++ ABI
+└── common/          # Shared libraries (logging, IPC, settings, DPI, telemetry)
+installer/           # WiX 5 bootstrapper and MSI projects
+doc/devdocs/         # Developer documentation
+```
+
+## Module types
+
+PowerToys modules fall into four categories based on how they integrate with the system.
+
+| Type | Description | Examples |
+|---|---|---|
+| **Simple** | Entirely contained in the module DLL; no external process | Mouse Pointer Crosshairs, Find My Mouse |
+| **External app launcher** | Module DLL starts a separate process (WPF or WinUI 3 EXE) when a hotkey fires | Color Picker, Advanced Paste |
+| **Context handler** | Shell extension registered as a File Explorer right-click handler; Windows 11 uses a sparse MSIX package | Power Rename, File Locksmith |
+| **Registry-based** | Registers preview handlers or thumbnail providers via registry keys during `enable()` / `disable()` | Power Preview |
+
+## Communication flow
+
+The three main processes communicate as follows:
+
+```mermaid
+flowchart LR
+    Runner["Runner\n(PowerToys.exe)"]
+    Settings["Settings UI\n(PowerToys.Settings.exe)"]
+    Module["Module DLL\n(in-process)"]
+
+    Runner -- "LoadLibrary / powertoy_create()" --> Module
+    Runner -- "enable() / disable() / set_config()" --> Module
+    Runner <-- "get_config() / get_hotkeys()" --> Module
+    Runner <--> |"Named pipes\n(JSON messages)"| Settings
+    Settings -- "SendDefaultMessage IPC" --> Runner
+    Runner -- "Dispatch set_config()" --> Module
+```
+
+### Named pipe message examples
+
+The runner sends JSON over a `TwoWayPipeMessageIPC` channel to show the settings window:
+
+```cpp
+// Open the flyout near the tray icon
+current_settings_ipc->send(L"{\"ShowYourself\":\"flyout\"}");
+
+// Open the main dashboard
+current_settings_ipc->send(L"{\"ShowYourself\":\"Dashboard\"}");
+
+// Open flyout at specific screen coordinates
+// {"ShowYourself":"flyout","x_position":1234,"y_position":567}
+```
+
+Settings changes travel in the opposite direction: the Settings UI serializes the updated values to JSON and calls `SendDefaultMessage`, which the runner receives and forwards to the affected module via `set_config()`.
+
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Runner | C++ (Win32, WinRT, spdlog) |
+| Module DLLs | C++ implementing `PowertoyModuleIface` |
+| Settings UI | C# / WinUI 3 (Windows App SDK, unpackaged) |
+| WPF modules (older) | C# / WPF (Color Picker UI, etc.) |
+| IPC transport | Windows named pipes, JSON payloads |
+| Logging (C++) | spdlog — `%LOCALAPPDATA%\Microsoft\PowerToys\RunnerLogs` |
+| Logging (C#) | `Logger` from `ManagedCommon` |
+| Installer | WiX 5 (EXE bootstrapper + MSI) |
+| Shell extensions | Sparse MSIX packages (Windows 11 context menus) |
+
+## Common libraries (`src/common/`)
+
+| Directory | Purpose |
+|---|---|
+| `logger/` | C++ spdlog wrapper used across the runner and modules |
+| `interop/` | `TwoWayPipeMessageIPC` — the named-pipe IPC primitive |
+| `SettingsAPI/` | `settings_helpers.h`, `settings_objects.h` — JSON settings read/write |
+| `utils/gpo.h` | Group Policy Object (GPO) registry helpers |
+| `utils/elevation.h` | Run-as-admin and elevation detection |
+| `display/` | DPI awareness helpers |
+| `Telemetry/` | ETW-based telemetry for C++ |
+| `ManagedTelemetry/` | ETW-based telemetry for C# |
+| `GPOWrapper/` | C++/CX projection of GPO helpers for managed code |
+
+## Installer details
+
+PowerToys uses a **WiX 5** bootstrapper EXE that wraps an MSI:
+
+- `installer/PowerToysSetupVNext/` contains the WiX source files.
+- Custom actions (C++ DLL) handle GPO checking, process termination, and user impersonation.
+- Shell extension MSIX packages are bundled inside the MSI and registered on demand when a module is first enabled.
+- Supports both **x64** and **ARM64** targets.
+
+<Note>
+Per-user installation is the default. Per-machine installation requires administrator privileges and places files under `Program Files\PowerToys` with registry entries in `HKLM`.
+</Note>
+
+## Further reading
+
+- [Runner](/architecture/runner) — startup sequence, tray icon, hotkey dispatch
+- [Module interface](/architecture/module-interface) — the `PowertoyModuleIface` C++ ABI
+- [Settings system](/architecture/settings-system) — storage, IPC, GPO, hotkey conflict detection

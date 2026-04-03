@@ -1,0 +1,166 @@
+---
+title: 'Coding guidelines'
+description: 'Rules and conventions for contributing code to PowerToys, including licensing, code signing, dependency management, PR process, and localization.'
+keywords: ['contributing', 'guidelines', 'coding', 'code signing', 'dependencies', 'pull request', 'localization', 'style']
+---
+
+## Code style
+
+PowerToys has two guiding principles for code style:
+
+1. **When modifying existing code**, follow the existing style of the surrounding code as closely as possible.
+2. **For new or fully refactored code**, write modern C++ and reference the [C++ Core Guidelines](https://github.com/isocpp/CppCoreGuidelines).
+
+### Formatting tools
+
+<AccordionGroup>
+  <Accordion title="C++ formatting with ClangFormat">
+    PowerToys uses a [`.clang-format`](https://github.com/microsoft/PowerToys/blob/main/src/.clang-format) file to define automatic formatting rules.
+
+    Format the current document in Visual Studio with `Ctrl+K, Ctrl+D`.
+
+    To format all modified files from the command line:
+
+    ```powershell
+    .\src\codeAnalysis\format_sources.ps1
+    ```
+
+    This script reads `git` to find modified files and runs `clang-format` on them. Ensure `clang-format.exe` is in your `%PATH%`, or launch the script from the **Native Tools Command Prompt for VS** so it can infer the path from `%VCINSTALLDIR%`.
+  </Accordion>
+  <Accordion title="XAML formatting with XamlStyler">
+    Use [XamlStyler](https://github.com/Xavalon/XamlStyler/) to format XAML files consistently. Install the [Visual Studio Extension](https://marketplace.visualstudio.com/items?itemName=TeamXavalon.XAMLStyler2022), or run:
+
+    ```powershell
+    .\.pipelines\applyXamlStyling.ps1 -Main
+    ```
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  CI does not currently enforce formatting because formatting is being applied to the codebase incrementally. Adhere to the formatting rules for any new code you write.
+</Note>
+
+## General rules
+
+- **Follow existing patterns.** Before adding anything new, look at how similar functionality is already implemented.
+- **Package new functionality into libraries** with clearly defined interfaces.
+- **Wrap new functionality in classes**, or refactor existing code into a class as you extend it.
+- **Add or update unit tests** when adding new classes, methods, or changing existing behavior.
+
+## Open source packages and licenses
+
+### License requirements
+
+- **MIT license** is generally acceptable.
+- For any other license, confirm with the PM team before including the package.
+- All external packages must be listed in `NOTICE.md`.
+- Even when a license permits free use, verify with the team — especially for less common licenses.
+
+### Safety and quality
+
+Before including an external package, evaluate:
+
+- Is the package widely used, well-maintained, and highly rated?
+- Does it have a significant download count and active community?
+
+<Warning>
+  The PowerToys release pipeline signs external DLLs with a Microsoft certificate. Unsafe or poorly vetted code signed with the Microsoft certificate can cause serious security issues. Vet all external dependencies carefully.
+</Warning>
+
+## Code signing
+
+All DLLs and executables in PowerToys must be signed.
+
+- When adding new internal PowerToys DLLs, manually add them to the signing JSON configuration file.
+- When adding external library DLLs, verify they are safe to sign before including them.
+- If the release pipeline reports unsigned files, add them to the signing config. CI checks that all files are signed.
+
+## Dependency management
+
+### WinRT SDK and CS/WinRT
+
+WinRT SDK and CS/WinRT updates are done periodically. When updating:
+
+- Check [NuGet.org](https://www.nuget.org/) or Visual Studio's NuGet Package Manager for new versions.
+- Prefer stable versions over preview versions.
+- Be aware that WinRT SDK updates often require a corresponding CS/WinRT update (or vice versa).
+- Update early in the release cycle to surface regressions before release.
+- After updating, perform a clean build and verify all modules still work.
+
+### WebView2
+
+WebView2 is used by components like the file preview handler. When updating:
+
+- Update the version in the project file.
+- Open a PR with the change.
+- Perform sanity checks on all components that use WebView2.
+
+<Note>
+  The WebView2 team includes PowerToys in their release testing cycle, so major regressions from WebView runtime updates are caught early.
+</Note>
+
+### General dependency update process
+
+1. Update the dependency via Visual Studio's NuGet Package Manager (it will resolve transitive dependencies automatically).
+2. Perform a clean build.
+3. Verify all modules still work.
+4. Open a PR with the changes.
+
+## GitHub workflow
+
+### Before you start
+
+- **File an issue first.** Before starting any fix or feature, make sure there is an open GitHub issue tracking the work. This prevents duplicate efforts and ensures the team agrees on the approach.
+- Comment on the [Would you like to contribute to PowerToys?](https://github.com/microsoft/PowerToys/issues/28769) thread to let the team know you are working on something.
+- Add the `In progress` label to the issue. If you are a community contributor without label permissions, leave a comment stating you have started work and provide an estimated delivery date.
+- Add a `Cost-Small/Medium/Large` estimate and ensure all relevant labels are set.
+- For medium or large items, use a markdown task list in the issue to track sub-items.
+
+### Before opening a PR
+
+- Build your changes successfully and confirm they work as expected locally.
+- Run the relevant tests.
+
+<Warning>
+  This is especially important for AI-assisted contributions. Always verify that AI-generated code works as intended before opening a PR.
+</Warning>
+
+### PR process
+
+1. Follow the PR template when opening a PR.
+2. Mark the PR as **Ready For Review** when you want team feedback (even if the work is not fully complete).
+3. PRs require approval from **code owners** before merging.
+4. Use **Squash and merge** to merge a PR. If the PR contains logically distinct commits that should be preserved, use **Rebase and merge**.
+5. Close related issues automatically by using [closing keywords](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue#linking-a-pull-request-to-an-issue-using-a-keyword) in the PR body (e.g., `Closes #1234`).
+6. When a PR is approved, the PR owner merges it. For community contributions, the approving reviewer may merge it.
+
+### Feature branches
+
+- Use feature branches (`feature/name-of-feature`) for work in progress.
+- **Never merge incomplete features into `main`**.
+- Only merge to `main` when the feature is complete or gated behind an experimentation flag.
+
+### Localization
+
+- Do not submit community PRs for localization changes. Localization is handled exclusively by the internal Microsoft team. File an issue to notify the team of any localization problems.
+- For any user-facing strings in XAML, use `x:Uid` to connect the control to a resource string in `Resources.resw` so the string can be localized:
+
+  ```xml
+  <!-- In your XAML file -->
+  <ComboBoxItem
+      x:Uid="YourModule_SomeLabel"
+      Tag="SomeValue" />
+  ```
+
+  ```xml
+  <!-- In Resources.resw -->
+  <data name="YourModule_SomeLabel.Content" xml:space="preserve">
+    <value>Display text here</value>
+  </data>
+  ```
+
+  The property suffix (`.Content`, `.Text`, `.Header`, etc.) depends on the target UI element property.
+
+### UI framework
+
+Only use **WinUI 3**. Do not use UWP APIs or UWP project types for any new PowerToys UI work.

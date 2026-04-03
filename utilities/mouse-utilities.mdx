@@ -1,0 +1,192 @@
+---
+title: "Mouse Utilities"
+description: "A collection of tools to enhance mouse and cursor functionality: Find My Mouse, Mouse Highlighter, Mouse Pointer Crosshairs, Mouse Jump, and Mouse Without Borders."
+keywords: ["mouse utilities", "find my mouse", "mouse highlighter", "crosshairs", "mouse jump", "mouse without borders"]
+---
+
+Mouse Utilities is a group of tools that improve cursor visibility, click visualization, long-distance movement, and multi-PC control. Each tool is independently enabled in **PowerToys Settings → Mouse Utilities**.
+
+## Find My Mouse
+
+Find My Mouse helps you locate your cursor on a large or high-DPI screen by dimming everything except a spotlight around the pointer.
+
+### Activation
+
+Double-tap the `Ctrl` key (press it twice in quick succession without holding it). A spotlight animation centers on your cursor and fades automatically after a moment, or you can cancel it by moving the mouse.
+
+| Action | Default shortcut |
+|---|---|
+| Activate spotlight | Double-tap `Ctrl` |
+| Cancel spotlight | Move the mouse |
+
+### Configuration
+
+In **PowerToys Settings → Mouse Utilities → Find My Mouse**:
+
+| Setting | Description |
+|---|---|
+| Activation method | Double-tap `Ctrl`, or a custom hotkey |
+| Spotlight radius | Size of the visible circle around the cursor |
+| Spotlight opacity | Strength of the background dimming |
+| Spotlight color | Color of the spotlight border |
+| Animation duration | How long the animation plays before fading |
+| Exclude apps | List of process names where Find My Mouse is suppressed |
+
+<Tip>
+If you use Ctrl frequently in keyboard shortcuts, switch to a custom activation hotkey instead of the double-tap so accidental triggers are less likely.
+</Tip>
+
+---
+
+## Mouse Highlighter
+
+Mouse Highlighter draws a colored ring around the cursor when you click, making clicks visible in recordings, demos, and presentations.
+
+### Activation
+
+| Action | Default shortcut |
+|---|---|
+| Toggle Mouse Highlighter on/off | `Win+Shift+H` |
+
+Once active, every left or right click shows a circular highlight that fades over time. Left and right clicks can use different colors.
+
+### Configuration
+
+In **PowerToys Settings → Mouse Utilities → Mouse Highlighter**:
+
+| Setting | Description |
+|---|---|
+| Activation shortcut | Hotkey to toggle highlighting on and off |
+| Left button highlight color | Color for left-click rings |
+| Right button highlight color | Color for right-click rings |
+| Highlight radius | Size of the circle in pixels |
+| Highlight opacity | Transparency of the ring (0–100%) |
+| Fade delay (ms) | How long the ring stays visible before fading |
+| Fade duration (ms) | How quickly the ring fades out |
+
+---
+
+## Mouse Pointer Crosshairs
+
+Mouse Pointer Crosshairs draws a full-screen horizontal and vertical line intersecting at the cursor, making the cursor position immediately obvious at any resolution.
+
+### Activation
+
+| Action | Default shortcut |
+|---|---|
+| Toggle crosshairs on/off | `Win+Alt+P` |
+
+### Configuration
+
+In **PowerToys Settings → Mouse Utilities → Mouse Pointer Crosshairs**:
+
+| Setting | Description |
+|---|---|
+| Activation shortcut | Hotkey to toggle crosshairs |
+| Crosshair color | Color of the lines |
+| Crosshair opacity | Transparency level (0–100%) |
+| Crosshair thickness | Line width in pixels |
+| Crosshair border color | Optional contrasting border color around the line |
+| Crosshair border size | Border thickness |
+| Auto-hide crosshairs when not moving | Hide the lines after the cursor is idle |
+
+---
+
+## Mouse Jump
+
+Mouse Jump lets you teleport your cursor to any position on any monitor without physically moving the mouse across the screen. This is especially useful on ultrawide setups or when working with many monitors.
+
+### Activation
+
+| Action | Default shortcut |
+|---|---|
+| Open Mouse Jump overlay | `Win+Shift+D` |
+
+When activated, a miniature overview of all your screens appears. Click the location you want the cursor to jump to — the cursor moves instantly and the overlay closes.
+
+### How to use
+
+<Steps>
+  <Step title="Press the hotkey">
+    Press `Win+Shift+D`. A scaled-down map of your entire multi-monitor setup appears.
+  </Step>
+  <Step title="Click your destination">
+    Click anywhere on the overlay map. Your cursor jumps to the corresponding position on the real screen.
+  </Step>
+  <Step title="Continue working">
+    The overlay closes immediately after the jump. Your cursor is at the chosen destination.
+  </Step>
+</Steps>
+
+### Configuration
+
+In **PowerToys Settings → Mouse Utilities → Mouse Jump**:
+
+| Setting | Description |
+|---|---|
+| Activation shortcut | Hotkey to open the jump overlay |
+| Thumbnail size | How large the screen map overlay appears |
+
+---
+
+## Mouse Without Borders
+
+Mouse Without Borders lets you control up to four Windows PCs with a single mouse and keyboard. Move your cursor to the edge of one screen and it slides onto the next machine's desktop, as if the monitors were physically connected.
+
+### Setup
+
+Mouse Without Borders requires installation and configuration on every machine you want to connect.
+
+<Steps>
+  <Step title="Enable Mouse Without Borders on each PC">
+    Open **PowerToys Settings → Mouse Without Borders** on each machine and enable it.
+  </Step>
+  <Step title="Generate a security code on the first machine">
+    On the first PC, click **New key** to generate a security code. Note down the code and the machine name.
+  </Step>
+  <Step title="Connect from the other machines">
+    On each additional PC, enter the security code and the computer name of the first PC, then click **Connect**.
+  </Step>
+  <Step title="Arrange machine layout">
+    Drag the machine thumbnails in the layout editor to match your physical screen arrangement.
+  </Step>
+</Steps>
+
+### Features
+
+| Feature | Description |
+|---|---|
+| Shared clipboard | Copy on one machine, paste on another |
+| File drag-and-drop | Drag files from one PC desktop to another (when enabled) |
+| Lock screen together | Lock all connected machines simultaneously |
+| Multi-PC keyboard | Keyboard input follows the mouse — type on whichever machine the cursor is on |
+
+### Keyboard shortcuts (Mouse Without Borders)
+
+| Action | Default shortcut |
+|---|---|
+| Lock all machines | `Ctrl+Alt+L` |
+| Switch to next machine | `Ctrl+Alt+Right Arrow` |
+| Switch to previous machine | `Ctrl+Alt+Left Arrow` |
+| Reconnect to all machines | `Ctrl+Alt+R` |
+
+### Connection status indicators
+
+The Mouse Without Borders tray icon changes color to reflect the connection state:
+
+| Color | Status |
+|---|---|
+| Green | Connected |
+| Yellow | Resolving |
+| Orange | Connecting |
+| Blue | Handshaking |
+| Red | Error |
+| Pink | Timeout |
+
+<Note>
+Mouse Without Borders requires both PCs to be on the same network and does not require any ports to be opened in most home/office router configurations. For more complex network setups, consult the official documentation.
+</Note>
+
+<Warning>
+Testing Mouse Without Borders in a virtual machine environment is not supported. The utility requires two or more physical computers.
+</Warning>

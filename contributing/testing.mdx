@@ -1,0 +1,359 @@
+---
+title: 'Testing'
+description: 'How to find, run, and write tests for PowerToys, covering unit tests, UI tests, and fuzz tests.'
+keywords: ['testing', 'unit tests', 'UI tests', 'fuzz tests', 'WinAppDriver', 'OneFuzz', 'contributing']
+---
+
+## Test types
+
+<CardGroup cols={3}>
+  <Card title="Unit tests" icon="flask">
+    Standard automated tests. Run in any dev environment with no special setup.
+  </Card>
+  <Card title="UI tests" icon="display">
+    Automated UI interaction tests using WinAppDriver. Require Developer Mode and WinAppDriver v1.2.1.
+  </Card>
+  <Card title="Fuzz tests" icon="bug">
+    Security-focused tests using OneFuzz (.NET) or libFuzzer (C++). Required for modules that handle file I/O or user input.
+  </Card>
+</CardGroup>
+
+## Finding test projects
+
+Test projects follow a naming convention based on the product code prefix:
+
+| Pattern | Example |
+|---|---|
+| `<Product>*UnitTests` | `FancyZonesUnitTests`, `AdvancedPasteUnitTests` |
+| `<Product>*UITests` | `UITests-FancyZones`, `MouseUtils.UITests` |
+| `<Product>*FuzzTests` | `Hosts.FuzzTests`, `RegistryPreview.FuzzTests` |
+
+Look for test projects in sibling folders or one to two levels up from the module folder.
+
+## Running tests
+
+<Warning>
+  Always **build the test project first** and wait for exit code 0 before running tests. Running tests against a stale build produces misleading results.
+</Warning>
+
+<Tabs>
+  <Tab title="Visual Studio Test Explorer">
+    1. Open `PowerToys.slnx` in Visual Studio.
+    2. Build the solution (or the specific test project).
+    3. Open **Test Explorer** with `Ctrl+E, T` or **Test → Test Explorer**.
+    4. Find your test project in the tree and click **Run**.
+  </Tab>
+  <Tab title="vstest.console.exe">
+    ```powershell
+    vstest.console.exe path\to\YourModule.UnitTests.dll /TestCaseFilter:"FullyQualifiedName~YourTestClass"
+    ```
+
+    Use filters to run a subset of tests. See the [VSTest filter documentation](https://learn.microsoft.com/visualstudio/test/run-unit-tests-with-test-explorer#run-tests-in-test-explorer) for syntax.
+  </Tab>
+</Tabs>
+
+<Note>
+  Avoid `dotnet test` in this repository. Use Visual Studio Test Explorer or `vstest.console.exe` instead.
+</Note>
+
+## Unit tests
+
+Unit tests require no special setup beyond a standard development environment. When you add or change behavior, add or update unit tests in the corresponding test project.
+
+## UI tests
+
+UI tests automate interaction with the PowerToys Settings UI and individual module UIs using WinAppDriver.
+
+### Prerequisites
+
+<Steps>
+  <Step title="Install WinAppDriver v1.2.1">
+    Download and install from the [WinAppDriver v1.2.1 release page](https://github.com/microsoft/WinAppDriver/releases/tag/v1.2.1). Install to the default path: `C:\Program Files (x86)\Windows Application Driver`.
+  </Step>
+  <Step title="Enable Developer Mode">
+    Open **Windows Settings → Privacy & security → For developers** and turn on **Developer Mode**.
+  </Step>
+  <Step title="Exit PowerToys">
+    Close any running PowerToys instance before running UI tests.
+  </Step>
+</Steps>
+
+### Writing a UI test
+
+Follow the naming convention for your test project:
+
+```
+modules/<YourModule>/Tests/<ModuleName>-UITests
+```
+
+Create a `.csproj` with the following structure:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Look at Directory.Build.props in root for common stuff as well -->
+  <Import Project="..\..\..\Common.Dotnet.CsWinRT.props" />
+
+  <PropertyGroup>
+    <ProjectGuid>{4E0AE3A4-2EE0-44D7-A2D0-8769977254A0}</ProjectGuid>
+    <RootNamespace>PowerToys.YourModule.UITests</RootNamespace>
+    <AssemblyName>PowerToys.YourModule.UITests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <Nullable>enable</Nullable>
+    <OutputType>Library</OutputType>
+    <!-- This is a UI test, so don't run as part of MSBuild -->
+    <RunVSTest>false</RunVSTest>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OutputPath>$(SolutionDir)$(Platform)\$(Configuration)\tests\YourModule.UITests\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+    <ProjectReference Include="..\..\..\common\UITestAutomation\UITestAutomation.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+Inherit your test class from `UITestBase`. By default the test scope starts from the PowerToys settings UI. To start from your own module's window, specify the module and window size in the constructor:
+
+```csharp
+[TestClass]
+public class YourModuleTests : UITestBase
+{
+    public YourModuleTests()
+        : base(PowerToysModule.YourModule, WindowSize.Small_Vertical)
+    {
+    }
+}
+```
+
+**Example test method:**
+
+```csharp
+[TestMethod("Hosts.Basic.EmptyViewShouldWork")]
+[TestCategory("Hosts File Editor #4")]
+public void TestEmptyView()
+{
+    this.CloseWarningDialog();
+    this.RemoveAllEntries();
+
+    // 'Add an entry' button (only shown when list is empty) should be visible
+    Assert.IsTrue(this.HasOne<HyperlinkButton>("Add an entry"),
+        "'Add an entry' button should be visible in the empty view");
+
+    VisualAssert.AreEqual(this.TestContext, this.Find("Entries"), "EmptyView");
+
+    // Click 'Add an entry' from empty-view
+    this.Find<HyperlinkButton>("Add an entry").Click();
+    this.AddEntry("192.168.0.1", "localhost", false, false);
+
+    Assert.IsTrue(this.Has<Button>("Delete"), "Should have one row now");
+    Assert.IsFalse(this.Has<HyperlinkButton>("Add an entry"),
+        "'Add an entry' button should be invisible when list is non-empty");
+
+    VisualAssert.AreEqual(this.TestContext, this.Find("Entries"), "NonEmptyView");
+}
+```
+
+<Tip>
+  Use [AccessibilityInsights](https://accessibilityinsights.io/docs/windows/overview) to inspect accessibility properties of UI elements when writing tests. This helps you find the correct element names and automation IDs to target.
+</Tip>
+
+### Running UI tests in the pipeline
+
+The UI test pipeline supports three build source modes:
+
+| `buildSource` value | Behavior |
+|---|---|
+| `latestMainOfficialBuild` (default) | Downloads and tests against the latest official build from `main` |
+| `buildNow` | Builds from current source and runs tests against that build |
+| `specificBuildId` | Downloads a specific build by ID for reproducibility or regression testing |
+
+Use the `uiTestModules` parameter to target specific test modules:
+
+```yaml
+# Examples
+uiTestModules: ['UITests-FancyZones']
+uiTestModules: ['MouseUtils.UITests']
+uiTestModules: ['UITests-FancyZones', 'MouseUtils.UITests']
+# Leave empty to run all UI test modules
+```
+
+## Fuzz tests
+
+Fuzzing is required by the security team for any module that handles **file I/O** or **user input**. PowerToys integrates Microsoft's OneFuzz service for cloud-based automated fuzzing.
+
+### When fuzzing is required
+
+New modules that process files or user-supplied data (like Hosts File Editor, Registry Preview, or Keyboard Manager) must implement fuzzing tests before merging.
+
+### .NET fuzzing setup
+
+<Steps>
+  <Step title="Create a fuzzing test project">
+    Create a new project in your module folder. The project name must follow the pattern `*.FuzzTests`.
+
+    Set up a **.NET 8 (Windows)** project — OneFuzz currently supports only .NET 8.
+  </Step>
+  <Step title="Add OneFuzzConfig.json">
+    Create `OneFuzzConfig.json` in your fuzzing project:
+
+    ```json
+    {
+      "fuzzers": [
+        {
+          "name": "YourModuleFuzzer",
+          "fuzzerLibrary": "libfuzzer-dotnet",
+          "targetAssembly": "YourModule.FuzzTests.dll",
+          "targetClass": "YourModule.FuzzTests.FuzzTestClass",
+          "targetMethod": "FuzzTest",
+          "FuzzingTargetBinaries": [
+            "YourModule.FuzzTests.dll"
+          ]
+        }
+      ],
+      "adoTemplate": [
+        {
+          "AssignedTo": "your-alias@microsoft.com",
+          "jobNotificationEmail": "PowerToys@microsoft.com"
+        }
+      ],
+      "oneFuzzJobs": [
+        {
+          "projectName": "PowerToys",
+          "targetName": "YourModule",
+          "jobDependencies": {
+            "binaries": [
+              "PowerToys\\x64\\Debug\\tests\\YourModule.FuzzTests\\net8.0-windows10.0.19041.0\\**"
+            ]
+          }
+        }
+      ],
+      "configVersion": "3.0.0"
+    }
+    ```
+  </Step>
+  <Step title="Configure the OneFuzz pipeline">
+    Modify the artifact download patterns in [job-fuzz.yml](https://github.com/microsoft/PowerToys/blob/main/.pipelines/v2/templates/job-fuzz.yml) to match your project:
+
+    ```yaml
+    - download: current
+      displayName: Download artifacts
+      artifact: $(ArtifactName)
+      patterns: |-
+        **/tests/*.FuzzTests/**
+    ```
+  </Step>
+  <Step title="Run locally">
+    ```powershell
+    # Instrument the assembly
+    .\dotnet-fuzzing-windows\sharpfuzz\SharpFuzz.CommandLine.exe path\to\YourModule.FuzzTests.dll
+
+    # Set environment variables
+    $env:LIBFUZZER_DOTNET_TARGET_ASSEMBLY = "path\to\YourModule.FuzzTests.dll"
+    $env:LIBFUZZER_DOTNET_TARGET_CLASS = "YourModule.FuzzTests.FuzzTestClass"
+    $env:LIBFUZZER_DOTNET_TARGET_METHOD = "FuzzTest"
+
+    # Run the fuzzer
+    .\dotnet-fuzzing-windows\libfuzzer-dotnet\libfuzzer-dotnet.exe `
+      --target_path=dotnet-fuzzing-windows\LibFuzzerDotnetLoader\LibFuzzerDotnetLoader.exe
+    ```
+  </Step>
+</Steps>
+
+### C++ fuzzing setup
+
+<Steps>
+  <Step title="Create the project">
+    Use the **Empty Project** template and name it `<ModuleName>.FuzzingTest`.
+
+    In **Configuration Manager**, uncheck Build for `Release|ARM64`, `Debug|ARM64`, and `Debug|x64`. ARM64 is not supported for fuzzing tests.
+  </Step>
+  <Step title="Enable ASan and libFuzzer in the .vcxproj">
+    ```xml
+    <PropertyGroup>
+      <EnableASAN>true</EnableASAN>
+      <EnableFuzzer>true</EnableFuzzer>
+    </PropertyGroup>
+    ```
+  </Step>
+  <Step title="Add compiler flags">
+    Add these to `AdditionalOptions` under the `Fuzzing` configuration:
+
+    ```xml
+    /fsanitize=address
+    /fsanitize-coverage=inline-8bit-counters
+    /fsanitize-coverage=edge
+    /fsanitize-coverage=trace-cmp
+    /fsanitize-coverage=trace-div
+    %(AdditionalOptions)
+    ```
+  </Step>
+  <Step title="Link the sanitizer coverage runtime">
+    In **Linker → Input → Additional Dependencies**, add:
+
+    ```
+    $(VCToolsInstallDir)lib\$(Platform)\libsancov.lib
+    ```
+  </Step>
+  <Step title="Copy the ASAN runtime DLL">
+    Add a `PostBuildEvent`:
+
+    ```xml
+    <Command>
+      xcopy /y "$(VCToolsInstallDir)bin\Hostx64\x64\clang_rt.asan_dynamic-x86_64.dll" "$(OutDir)"
+    </Command>
+    ```
+  </Step>
+  <Step title="Add preprocessor definitions">
+    Add these to **Preprocessor Definitions** to avoid annotation issues:
+
+    ```
+    _DISABLE_VECTOR_ANNOTATION;_DISABLE_STRING_ANNOTATION
+    ```
+  </Step>
+  <Step title="Implement the fuzzer entry point">
+    Every C++ fuzzing project must expose this function:
+
+    ```cpp
+    extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
+    {
+        std::string input(reinterpret_cast<const char*>(data), size);
+
+        try
+        {
+            // Call your module with the input here
+        }
+        catch (...) {}
+
+        return 0;
+    }
+    ```
+  </Step>
+</Steps>
+
+## Special testing requirements
+
+Some modules require hardware configurations that go beyond a standard development machine.
+
+<AccordionGroup>
+  <Accordion title="Mouse Without Borders">
+    Testing Mouse Without Borders requires at least **2 physical computers**. Do not use VMs — the boundary between host and guest mouse input causes confusion during testing. Testing with 3 computers is sometimes done to simulate more realistic network topologies. This testing is typically assigned to team members known to have access to multiple computers.
+  </Accordion>
+  <Accordion title="Multi-monitor utilities">
+    Utilities that affect monitor behavior (FancyZones, multi-monitor mouse utilities, etc.) require at least **2 physical monitors**. At least one monitor must support a **different DPI setting** than the other to catch DPI-related bugs.
+  </Accordion>
+</AccordionGroup>
+
+## Manual validation checklist for new modules
+
+Before submitting a PR for a new module, verify the following manually:
+
+- [ ] Enable and disable the module in PowerToys Settings — confirm the module starts and stops correctly.
+- [ ] Check initialization messages appear in logs at `%LOCALAPPDATA%\Microsoft\PowerToys\`.
+- [ ] Confirm the module icon, tooltip, and name appear correctly in the Settings home screen.
+- [ ] Confirm the OOBE page appears on first launch.
+- [ ] If the module has a hotkey, verify it is registered and does not conflict with other modules.
+- [ ] Test wake/sleep transitions — background modules can fail silently after resume if event handles are not recreated.
+- [ ] Run in Windows Sandbox to simulate a clean install environment.
+- [ ] Delete `%LOCALAPPDATA%\Microsoft\PowerToys\<ModuleName>` and restart to simulate a new user.

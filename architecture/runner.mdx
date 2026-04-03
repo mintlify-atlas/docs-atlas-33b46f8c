@@ -1,0 +1,314 @@
+---
+title: 'Runner'
+description: 'How PowerToys.exe loads modules, manages the system tray, dispatches global hotkeys, bridges the settings UI, and handles elevation.'
+keywords: ['runner', 'PowerToys.exe', 'module loading', 'tray icon', 'hotkeys', 'IPC', 'elevation', 'spdlog', 'logging']
+---
+
+The runner (`PowerToys.exe`) is the central host process for all PowerToys utilities. It owns the system tray icon, loads module DLLs, registers global hotkeys, and acts as an IPC bridge between the settings UI and the individual modules.
+
+Source: `src/runner/`
+
+## Startup sequence
+
+<Steps>
+  <Step title="Initialize logger">
+    spdlog is configured to write to `%LOCALAPPDATA%\Microsoft\PowerToys\RunnerLogs`. All subsequent startup steps are logged.
+  </Step>
+  <Step title="Create single-instance mutex">
+    An application mutex (`POWERTOYS_MSI_MUTEX_NAME`) is created. If another instance is already running, the new process sends a `WM_COMMAND` message to the existing tray icon window and exits.
+
+    ```cpp
+    inline wil::unique_mutex_nothrow create_msi_mutex()
+    {
+        return createAppMutex(POWERTOYS_MSI_MUTEX_NAME);
+    }
+    ```
+  </Step>
+  <Step title="Load general settings">
+    `load_general_settings()` reads `%LOCALAPPDATA%\Microsoft\PowerToys\settings.json` and returns the global settings struct (show tray icon, theme, update channel, etc.).
+  </Step>
+  <Step title="Start tray icon">
+    `start_tray_icon(isProcessElevated, showThemeAdaptiveTrayIcon)` creates the tray window and registers `PToyTrayIconWindow` as the window class name.
+  </Step>
+  <Step title="Start centralized keyboard hook">
+    `CentralizedKeyboardHook::Start()` installs a low-level keyboard hook (`WH_KEYBOARD_LL`) shared by all modules to avoid performance issues from multiple competing hooks.
+  </Step>
+  <Step title="Load module DLLs">
+    The runner iterates `knownModules` in `main.cpp`, calls `load_powertoy()` for each DLL, and stores the result in the global `modules()` map.
+  </Step>
+  <Step title="Check GPO and enable modules">
+    For each loaded module, the runner calls `gpo_policy_enabled_configuration()`. Modules not blocked by policy and marked as enabled in settings receive an `enable()` call.
+  </Step>
+  <Step title="Enter Windows message loop">
+    The runner enters a `GetMessage` / `TranslateMessage` / `DispatchMessage` loop. Tray icon events, hotkey dispatches, and IPC messages all arrive through this loop.
+  </Step>
+  <Step title="Shutdown">
+    On `WM_CLOSE` or user exit, the runner calls `disable()` then `destroy()` on each module, stops the keyboard hook, and removes the tray icon.
+  </Step>
+</Steps>
+
+## Module loading
+
+The runner maintains a hard-coded list of module DLL paths in `src/runner/main.cpp`:
+
+```cpp
+std::vector<std::wstring_view> knownModules = {
+    L"PowerToys.FancyZonesModuleInterface.dll",
+    L"PowerToys.powerpreview.dll",
+    L"WinUI3Apps/PowerToys.ImageResizerExt.dll",
+    L"PowerToys.KeyboardManager.dll",
+    L"PowerToys.Launcher.dll",
+    L"WinUI3Apps/PowerToys.PowerRenameExt.dll",
+    L"PowerToys.ShortcutGuideModuleInterface.dll",
+    L"PowerToys.ColorPicker.dll",
+    L"PowerToys.AwakeModuleInterface.dll",
+    L"PowerToys.FindMyMouse.dll",
+    L"PowerToys.MouseHighlighter.dll",
+    L"PowerToys.MouseJump.dll",
+    L"PowerToys.AlwaysOnTopModuleInterface.dll",
+    L"PowerToys.MousePointerCrosshairs.dll",
+    L"PowerToys.CursorWrap.dll",
+    L"PowerToys.PowerAccentModuleInterface.dll",
+    L"PowerToys.PowerOCRModuleInterface.dll",
+    L"PowerToys.AdvancedPasteModuleInterface.dll",
+    L"WinUI3Apps/PowerToys.FileLocksmithExt.dll",
+    L"WinUI3Apps/PowerToys.RegistryPreviewExt.dll",
+    L"WinUI3Apps/PowerToys.MeasureToolModuleInterface.dll",
+    L"WinUI3Apps/PowerToys.NewPlus.ShellExtension.dll",
+    L"WinUI3Apps/PowerToys.HostsModuleInterface.dll",
+    L"WinUI3Apps/PowerToys.Peek.dll",
+    // ...
+};
+```
+
+`load_powertoy()` in `src/runner/powertoy_module.cpp` performs the actual loading:
+
+```cpp
+PowertoyModule load_powertoy(const std::wstring_view filename)
+{
+    auto handle = winrt::check_pointer(LoadLibraryW(filename.data()));
+    auto create = reinterpret_cast<powertoy_create_func>(
+        GetProcAddress(handle, "powertoy_create"));
+    if (!create)
+    {
+        FreeLibrary(handle);
+        winrt::throw_last_error();
+    }
+    auto pt_module = create();
+    if (!pt_module)
+    {
+        FreeLibrary(handle);
+        winrt::throw_hresult(winrt::hresult(E_POINTER));
+    }
+    return PowertoyModule(pt_module, handle);
+}
+```
+
+The loaded modules are stored in a global `std::map<std::wstring, PowertoyModule>` keyed by `get_key()`.
+
+### `PowertoyModule` RAII wrapper
+
+`src/runner/powertoy_module.h` defines `PowertoyModule`, which owns both the `PowertoyModuleIface*` and the `HMODULE`:
+
+```cpp
+struct PowertoyModuleDeleter
+{
+    void operator()(PowertoyModuleIface* pt_module) const
+    {
+        if (pt_module) { pt_module->destroy(); }
+    }
+};
+
+struct PowertoyModuleDLLDeleter
+{
+    using pointer = HMODULE;
+    void operator()(HMODULE handle) const { FreeLibrary(handle); }
+};
+```
+
+Destroying a `PowertoyModule` automatically calls `destroy()` on the interface and `FreeLibrary()` on the DLL.
+
+<Note>
+WinUI 3 modules live in a `WinUI3Apps/` subfolder to isolate their .NET runtime and Windows App SDK DLLs from other modules.
+</Note>
+
+## Key source files
+
+| File | Purpose |
+|---|---|
+| `main.cpp` | Entry point, `knownModules` list, `runner()` function, Windows message loop |
+| `powertoy_module.h` / `.cpp` | `PowertoyModule` RAII wrapper, `load_powertoy()`, global `modules()` map |
+| `tray_icon.h` / `.cpp` | System tray icon creation, context menu, message processing |
+| `settings_window.h` / `.cpp` | Starting the settings process, pipe communication |
+| `general_settings.h` / `.cpp` | Loading, saving, and applying global settings |
+| `centralized_kb_hook.h` / `.cpp` | Low-level keyboard hook shared by all modules |
+| `centralized_hotkeys.h` / `.cpp` | `RegisterHotKey`-based hotkey registration and dispatch |
+| `hotkey_conflict_detector.h` / `.cpp` | Detecting collisions between module hotkeys |
+| `restart_elevated.h` / `.cpp` | Restarting `PowerToys.exe` with a different elevation level |
+| `auto_start_helper.h` / `.cpp` | Registering/unregistering PowerToys as a login startup item |
+| `trace.h` / `.cpp` | ETW telemetry for the runner |
+| `UpdateUtils.h` / `.cpp` | Automatic update checking, notification, and installation |
+| `bug_report.h` / `.cpp` | Launching the bug report tool |
+| `unhandled_exception_handler.h` / `.cpp` | Stack-trace capture for debug builds |
+
+## System tray icon
+
+The tray icon is defined in `tray_icon.h` and `tray_icon.cpp`.
+
+### Initialization
+
+`start_tray_icon()` creates a hidden window with the class name `PToyTrayIconWindow`, sets up `NOTIFYICONDATA`, and calls `Shell_NotifyIcon(NIM_ADD, ...)` to register the icon. It also registers for `TaskbarCreated` messages so the icon can be re-added if Explorer restarts.
+
+### Message processing
+
+`tray_icon_window_proc()` handles:
+
+| Message | Action |
+|---|---|
+| Left single-click | Send `{"ShowYourself":"flyout"}` to settings UI with tray icon coordinates |
+| Left double-click | Send `{"ShowYourself":"Dashboard"}` to settings UI |
+| Right-click | Show context menu (defined in `runner.base.rc`) |
+| `WM_COMMAND` | Route menu commands (open settings page, exit, restart as admin, etc.) |
+| `TaskbarCreated` | Re-register the tray icon |
+
+### Communication with settings UI
+
+When showing the flyout near the tray icon:
+
+```cpp
+current_settings_ipc->send(L"{\"ShowYourself\":\"flyout\"}");
+```
+
+With position coordinates:
+
+```json
+{
+  "ShowYourself": "flyout",
+  "x_position": 1234,
+  "y_position": 567
+}
+```
+
+When opening the main dashboard:
+
+```cpp
+current_settings_ipc->send(L"{\"ShowYourself\":\"Dashboard\"}");
+```
+
+## Hotkey management
+
+### Centralized keyboard hook
+
+`CentralizedKeyboardHook` (in `centralized_kb_hook.cpp`) installs a single `WH_KEYBOARD_LL` hook for all modules. This avoids the performance cost of multiple independent low-level hooks.
+
+The hook handler exits early when possible:
+- Ignores keystrokes generated by PowerToys itself (checked via `CENTRALIZED_KEYBOARD_HOOK_DONT_TRIGGER_FLAG`).
+- Ignores events with no keys actually pressed.
+- Uses input metadata to skip re-processing modified inputs.
+
+When a registered hotkey fires, the hook calls the action lambda registered during `update_hotkeys()`:
+
+```cpp
+CentralizedKeyboardHook::SetHotkeyAction(pt_module->get_key(), hotkeys[i], [modulePtr, i] {
+    Logger::trace(L"{} hotkey is invoked from Centralized keyboard hook", modulePtr->get_key());
+    return modulePtr->on_hotkey(i);
+});
+```
+
+### RegisterHotKey-based hotkeys (`HotkeyEx`)
+
+Some modules use `RegisterHotKey` via `CentralizedHotkeys` (in `centralized_hotkeys.cpp`). These are managed through `GetHotkeyEx()` / `OnHotkeyEx()` on the module interface.
+
+### Hotkey registration flow
+
+`PowertoyModule::update_hotkeys()` in `powertoy_module.cpp`:
+
+```cpp
+void PowertoyModule::update_hotkeys()
+{
+    CentralizedKeyboardHook::ClearModuleHotkeys(pt_module->get_key());
+
+    size_t hotkeyCount = pt_module->get_hotkeys(nullptr, 0);
+    std::vector<PowertoyModuleIface::Hotkey> hotkeys(hotkeyCount);
+    pt_module->get_hotkeys(hotkeys.data(), hotkeyCount);
+
+    auto modulePtr = pt_module.get();
+
+    for (size_t i = 0; i < hotkeyCount; i++)
+    {
+        if (hotkeys[i].isShown)
+        {
+            hkmng.AddHotkey(hotkeys[i], pt_module->get_key(),
+                            static_cast<int>(i), pt_module->is_enabled());
+
+            CentralizedKeyboardHook::SetHotkeyAction(
+                pt_module->get_key(), hotkeys[i], [modulePtr, i] {
+                    return modulePtr->on_hotkey(i);
+                });
+        }
+    }
+}
+```
+
+`update_hotkeys()` is called on module creation and again after `set_config()` to pick up any hotkey changes from settings.
+
+## IPC bridge between runner and settings UI
+
+The runner and the Settings UI communicate via `TwoWayPipeMessageIPC` from `src/common/interop/`. The pipe is established when the settings process starts (see `settings_window.cpp`).
+
+```
+Runner (C++)                        Settings UI (C#)
+─────────────────                   ─────────────────
+TwoWayPipeMessageIPC ←──JSON──────► TwoWayPipeMessageIPCManaged
+    ↑ send()                            ↑ SendDefaultMessage
+    ↓ recv callback                     ↓ IPCResponseHandleList
+```
+
+Settings UI messages use `"name": "general"` for global settings and `"name": "powertoy"` for module-specific settings. The runner parses the JSON, identifies the target module by key, and calls `set_config()` with the serialized configuration string.
+
+## Elevation and run-as-admin
+
+The runner detects its elevation state at startup (`src/common/utils/elevation.h`). When running elevated, it:
+- Cleans up deprecated Video Conference Mute device driver registrations.
+- May enable module features that require administrator privileges.
+
+`restart_elevated.cpp` contains the logic for restarting `PowerToys.exe` with a different elevation level (e.g., when the user clicks "Restart as administrator" in the tray menu).
+
+`restart_elevated.cpp` spawns a new instance with the correct elevation using `ShellExecute` with the `runas` verb, then exits the current process.
+
+The `PowerToys.exe.manifest` sets the default requested execution level to `asInvoker` so PowerToys does not demand elevation on every launch.
+
+## Logging
+
+The runner uses **spdlog** (via the `Logger` wrapper in `src/common/logger/`).
+
+| Location | Content |
+|---|---|
+| `%LOCALAPPDATA%\Microsoft\PowerToys\RunnerLogs\` | Runner startup, module load events, IPC messages, hotkey dispatches, errors |
+
+Log calls in the runner use the `Logger::info`, `Logger::warn`, and `Logger::error` helpers:
+
+```cpp
+Logger::info("Runner is starting. Elevated={} openOobe={}", isProcessElevated, openOobe);
+Logger::warn(L"ImageResizer.exe not found at {}, skipping AI detection", imageResizerPath);
+Logger::error("Exception during AI capability detection: {}", e.what());
+```
+
+<Tip>
+When debugging module load failures, check the runner log for lines matching `"Failed to load "` followed by the module DLL name.
+</Tip>
+
+## Message loop and window anchor
+
+The runner holds a Windows message loop with a hidden window (`PToyTrayIconWindow`) that serves as the anchor for components requiring a window handle, such as hotkey registration (`RegisterHotKey`) and tray icon management. All tray icon events, hotkey dispatches, and IPC messages are routed through this loop.
+
+## Adding a new module to the runner
+
+1. Build the module DLL implementing `PowertoyModuleIface`.
+2. Add the DLL path to the `knownModules` vector in `src/runner/main.cpp`.
+3. Ensure `get_key()` matches the folder name used for settings storage.
+4. The runner will automatically load, register hotkeys for, and `enable()` the module on next launch.
+
+<Warning>
+Do not add modules to `knownModules` before their DLL is included in the build output. A missing DLL at startup is logged as an error but does not crash the runner; the module is simply skipped.
+</Warning>

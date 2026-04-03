@@ -1,0 +1,377 @@
+---
+title: 'Creating a new PowerToy'
+description: 'End-to-end guide for building a new PowerToys module from scratch, including architecture decisions, settings integration, installer packaging, and testing.'
+keywords: ['contributing', 'new module', 'powertoy', 'module interface', 'settings', 'WiX', 'installer']
+---
+
+## Overview
+
+A PowerToy module is a self-contained utility integrated into the PowerToys ecosystem. It can be UI-based, service-based, or both. Every module is implemented as a DLL that the PowerToys runner loads at startup. The runner communicates with each module through the `PowertoyModuleIface` interface.
+
+Before you begin, complete the [development setup](/contributing/setup) and verify that you can build and run `PowerToys.slnx`.
+
+## Module types
+
+<CardGroup cols={2}>
+  <Card title="Simple modules" icon="circle-dot">
+    Entirely contained within the module interface DLL — no external process. Examples: Mouse Pointer Crosshairs, Find My Mouse.
+  </Card>
+  <Card title="External app launchers" icon="arrow-up-right-from-square">
+    Launch a separate application (WPF or WinUI) and communicate via named pipes or IPC. Example: Color Picker.
+  </Card>
+  <Card title="Context handler modules" icon="computer-mouse">
+    Shell extensions that add right-click context menu entries to File Explorer. Example: PowerRename.
+  </Card>
+  <Card title="Registry-based modules" icon="database">
+    Register preview handlers and thumbnail providers via registry modifications during enable/disable. Example: Power Preview.
+  </Card>
+</CardGroup>
+
+## Folder structure
+
+Place your module under `src/modules/`:
+
+```
+src/
+  modules/
+    YourModule/
+      YourModule.sln
+      YourModuleInterface/    # DLL loaded by the runner
+      YourModuleUI/           # Optional: WinUI 3 application
+      YourModuleService/      # Optional: background service
+```
+
+---
+
+## Step-by-step guide
+
+<Steps>
+  <Step title="Design and planning">
+    Think about how your module behaves and which existing module resembles it most closely. Consider:
+
+    - **Lifecycle**: Is the module always running (background service) or event-driven?
+    - **UI**: Does it need a settings page in the PowerToys Settings app? Does it have its own window?
+    - **Language**: You can write modules in C++ or C#.
+
+    Common patterns:
+    | Pattern | Examples |
+    |---|---|
+    | UI-only | ColorPicker |
+    | Background service | Awake, LightSwitch |
+    | Hybrid (UI + background logic) | ShortcutGuide |
+    | C++/C# interop | PowerRename |
+
+    Discuss your design by [opening an issue](https://github.com/microsoft/PowerToys/issues/new/choose) on GitHub before writing any code.
+  </Step>
+
+  <Step title="Write the module interface">
+    Start from the [PowerToy module template](https://github.com/microsoft/PowerToys/tree/main/tools/project_template). The template generates boilerplate that you fill in. The core is a class in `dllmain.cpp` that inherits `PowertoyModuleIface`.
+
+    ### The interface contract
+
+    The core `PowertoyModuleIface` interface (from `src/modules/interface/powertoy_module_interface.h`):
+
+    ```cpp
+    class PowertoyModuleIface {
+    public:
+      /* Returns the localized name of the PowerToy */
+      virtual const wchar_t* get_name() = 0;
+      /* Returns non-localized ID; cached by the runner */
+      virtual const wchar_t* get_key() = 0;
+      /* Fills a buffer with JSON configuration */
+      virtual bool get_config(wchar_t* buffer, int* buffer_size) = 0;
+      /* Applies updated configuration values */
+      virtual void set_config(const wchar_t* config) = 0;
+      /* Called when the user clicks a custom action button in Settings */
+      virtual void call_custom_action(const wchar_t* /*action*/) {};
+      /* Enables the PowerToy */
+      virtual void enable() = 0;
+      /* Disables the PowerToy; should free as much memory as possible */
+      virtual void disable() = 0;
+      /* Returns whether the PowerToy is currently enabled */
+      virtual bool is_enabled() = 0;
+      /* Frees all memory and deletes the object */
+      virtual void destroy() = 0;
+    };
+
+    typedef PowertoyModuleIface*(__cdecl* powertoy_create_func)();
+    ```
+
+    The runner loads your DLL, calls `powertoy_create()` to instantiate the module, then calls `get_name()` and `enable()`. Your module must start in the **disabled** state; the runner calls `enable()` to start it.
+
+    ### Key methods to implement
+
+    **Settings struct** — define all configurable settings:
+
+    ```cpp
+    struct ModuleSettings {};
+    ```
+
+    **Class declaration** — inherit the interface:
+
+    ```cpp
+    class ModuleInterface : public PowertoyModuleIface
+    {
+    private:
+        // enabled state, event handles, hotkeys
+    public:
+        // constructor and initialization logic
+    };
+    ```
+
+    **GPO policy** — every module must implement this so administrators can control it via Group Policy:
+
+    ```cpp
+    virtual powertoys_gpo::gpo_rule_configured_t gpo_policy_enabled_configuration() override
+    {
+        return powertoys_gpo::getConfiguredModuleEnabledValue();
+    }
+    ```
+
+    Right-click `powertoys_gpo` to navigate to its definition and add `getConfiguredModuleEnabledValue` for your module.
+
+    **Settings initialization** — loads from `settings.json` or uses defaults:
+
+    ```cpp
+    void ModuleInterface::init_settings()
+    ```
+
+    **Config read/write**:
+
+    ```cpp
+    virtual bool get_config(wchar_t* buffer, int* buffer_size) override
+    virtual void set_config(const wchar_t* config) override
+    ```
+
+    **Custom actions** — called when the user triggers an action from the Settings app:
+
+    ```cpp
+    void call_custom_action(const wchar_t* action) override
+    ```
+
+    **Lifecycle**:
+
+    ```cpp
+    virtual void enable()              // starts the module
+    virtual void disable()             // terminates and cleans up
+    virtual bool is_enabled()          // returns current state
+    virtual bool is_enabled_by_default() const override
+    ```
+
+    **Hotkeys** (if your module uses one):
+
+    ```cpp
+    // Parses hotkey from settings into a format the runner understands
+    void parse_hotkey(PowerToysSettings::PowerToyValues& settings)
+
+    // Returns hotkeys to the runner
+    virtual size_t get_hotkeys(Hotkey* hotkeys, size_t buffer_size) override
+
+    // Called when the hotkey fires
+    virtual bool on_hotkey(size_t hotkeyId) override
+    ```
+
+    <Note>
+      Many class methods are boilerplate that only need string replacements with your module name. Focus your effort on `enable()`, `disable()`, `init_settings()`, `get_config()`, and `set_config()`.
+    </Note>
+  </Step>
+
+  <Step title="Bootstrap with the project template">
+    1. Use the [template](https://github.com/microsoft/PowerToys/tree/main/tools/project_template) to generate the module interface starter code.
+    2. Replace all project names and namespaces with your module name.
+    3. Update GUIDs in `.vcxproj` and solution files.
+    4. Implement your custom logic in the methods listed above.
+
+    <Warning>
+      Mismatched module IDs are one of the most common causes of load failures. Keep your module ID consistent across the manifest, registry entries, and service name.
+    </Warning>
+  </Step>
+
+  <Step title="Register the module with the runner">
+    For the runner to detect your module, add references to the following files. Search for another module's name (e.g., `LightSwitch`) to find the right locations in each file:
+
+    | File | Purpose |
+    |---|---|
+    | `src/runner/modules.h` | Module list header |
+    | `src/runner/modules.cpp` | Module loading implementation |
+    | `src/runner/resource.h` | Resource identifiers |
+    | `src/runner/settings_window.h` | Settings window header |
+    | `src/runner/settings_window.cpp` | Settings window implementation |
+    | `src/runner/main.cpp` | Main entry point |
+    | `src/common/logger.h` | Logging (for module-specific log tags) |
+
+    Once registered, building `ModuleInterface` produces `ModuleInterface.dll`, which the runner loads.
+  </Step>
+
+  <Step title="Write the service or UI">
+    The service is a separate project from the module interface. You can write it in C# or C++.
+
+    **Set the output name** in `.vcxproj`:
+
+    ```xml
+    <PropertyGroup>
+      <OutDir>..\..\..\..\$(Platform)\$(Configuration)\$(MSBuildProjectName)\</OutDir>
+      <TargetName>PowerToys.YourModuleService</TargetName>
+    </PropertyGroup>
+    ```
+
+    **Access settings from the service** using the generated settings helper:
+
+    ```cpp
+    ModuleSettings::instance().InitFileWatcher();
+    ModuleSettings::instance().LoadSettings();
+    auto& settings = ModuleSettings::instance().settings();
+    ```
+
+    Copy `ModuleSettings.h` from an existing module (e.g., LightSwitch) and adjust it for your module.
+
+    **If your module has a UI**, use the **WinUI Blank App** template and follow [Windows design best practices](https://learn.microsoft.com/windows/apps/design/basics/).
+
+    <Warning>
+      Only use the **WinUI 3** framework — not UWP. Use [`DispatcherQueue`](https://learn.microsoft.com/windows/apps/develop/dispatcherqueue) when updating the UI from non-UI threads.
+    </Warning>
+  </Step>
+
+  <Step title="Integrate with settings">
+    PowerToys settings are stored per-module as JSON:
+
+    ```
+    %LOCALAPPDATA%\Microsoft\PowerToys\<ModuleName>\settings.json
+    ```
+
+    ### Settings library files
+
+    Create these files in `src\settings-ui\Settings.UI.Library\`:
+
+    **`<Module>Properties.cs`** — defines defaults for every setting. Must match what you defined in the module interface:
+
+    ```csharp
+    public ModuleSettings()
+    {
+        Name = ModuleName;
+        Version = Assembly.GetExecutingAssembly().GetName().Version.ToString();
+        Properties = new ModuleProperties();
+    }
+    ```
+
+    **`<Module>Settings.cs`** — builds the structure for `settings.json`.
+
+    ### ViewModel
+
+    Create `<Module>ViewModel.cs` in `src\settings-ui\Settings.UI\ViewModels\`. This bridges the settings page in the PowerToys app with the `settings.json` file on disk. Changes trigger the settings watcher via `NotifyPropertyChanged`.
+
+    ### Settings page XAML
+
+    Create `SettingsPage.xaml` at `src\settings-ui\Settings.UI\SettingsXAML\Views\`.
+
+    Use `x:Uid` for all user-facing strings so they can be localized:
+
+    ```xml
+    <!-- LightSwitch.xaml -->
+    <ComboBoxItem
+        x:Uid="LightSwitch_ModeOff"
+        AutomationProperties.AutomationId="OffCBItem_LightSwitch"
+        Tag="Off" />
+    ```
+
+    Then define the string in `Resources.resw`:
+
+    ```xml
+    <!-- Resources.resw -->
+    <data name="LightSwitch_ModeOff.Content" xml:space="preserve">
+      <value>Off</value>
+    </data>
+    ```
+
+    The property suffix changes per element type: `.Content` for ComboBoxItem, `.Text` for TextBlock, `.Header` for a setting group header, and so on.
+
+    <Note>
+      Manual edits to `settings.json` via an external editor do **not** trigger the settings watcher. Only changes written through the PowerToys Settings app trigger reloads.
+    </Note>
+  </Step>
+
+  <Step title="Installer packaging (WiX)">
+    <Steps>
+      <Step title="Install WixToolset.Heat">
+        Install [`WixToolset.Heat`](https://www.nuget.org/packages/WixToolset.Heat/) via NuGet for WiX v5 support.
+      </Step>
+      <Step title="Create a module WXS file">
+        Inside `installer\PowerToysInstallerVNext`, create `YourModule.wxs`. Copy the structure from an existing module (e.g., LightSwitch) and replace all strings and GUID values.
+
+        The key placeholder in the file is `<!--ModuleNameFiles_Component_Def-->`, which is filled in by `generateFileComponents.ps1`.
+      </Step>
+      <Step title="Register in Product.wxs">
+        Add your module to the `<Feature Id="CoreFeature" ...>` section in `Product.wxs`:
+
+        ```xml
+        <ComponentGroupRef Id="YourModuleComponentGroup" />
+        ```
+      </Step>
+      <Step title="Add an entry to generateFileComponents.ps1">
+        At the bottom of `generateFileComponents.ps1`, add:
+
+        ```powershell
+        # Your Module Name
+        Generate-FileList -fileDepsJson "" -fileListName YourModuleFiles -wxsFilePath $PSScriptRoot\YourModule.wxs -depsPath "$PSScriptRoot..\..\..\$platform\Release\PowerToys.YourModuleService"
+        Generate-FileComponents -fileListName "YourModuleFiles" -wxsFilePath $PSScriptRoot\YourModule.wxs -regroot $registryroot
+        ```
+      </Step>
+    </Steps>
+  </Step>
+
+  <Step title="Testing and validation">
+    ### Debugging your module
+
+    1. Set `runner` as the startup project.
+    2. Match the build configuration to your system (`ARM64` or `x64`).
+    3. Press `F5` or click **Local Windows Debugger** to start the PowerToys runner.
+    4. To set breakpoints in your service, press `Ctrl+Alt+P` and search for your service process to attach.
+    5. Check logs at `%LOCALAPPDATA%\Microsoft\PowerToys\RunnerLogs` and `%LOCALAPPDATA%\Microsoft\PowerToys\<ModuleName>\Service\<version>`.
+
+    ### Manual validation checklist
+
+    - Enable and disable the module in PowerToys Settings and confirm behavior.
+    - Check that initialization is logged correctly.
+    - Confirm the module icon, tooltip, and OOBE page appear correctly.
+    - If your module uses a hotkey, verify it is registered and does not conflict with other modules.
+    - Test wake/sleep and elevation state transitions — background modules often fail silently after resume if event handles are not recreated.
+
+    ### Clean install simulation
+
+    Use Windows Sandbox to simulate a clean install environment. To simulate a new user locally, delete the PowerToys folder from `%LOCALAPPDATA%\Microsoft`.
+
+    ### Shortcut conflict detection
+
+    If your module registers a hotkey, follow the [shortcut conflict detection documentation](https://github.com/microsoft/PowerToys/blob/main/doc/devdocs/core/settings/settings-implementation.md#shortcut-conflict-detection) to register it correctly.
+  </Step>
+
+  <Step title="OOBE page and module assets">
+    ### Out-of-Box Experience (OOBE) page
+
+    The OOBE page gives users an at-a-glance overview of the module. It appears before the Settings app for new users and after updates.
+
+    1. Create `OOBE<ModuleName>.xaml` at `src\settings-ui\Settings.UI\SettingsXAML\OOBE\Views\`.
+    2. Add your module name to the enum at `src\settings-ui\Settings.UI\OOBE\Enums\PowerToysModules.cs`.
+
+    ### Assets
+
+    The following assets represent your module across the UI:
+
+    | Asset | Where it appears |
+    |---|---|
+    | Module icon | OOBE page, README, PowerToys home screen, module settings page |
+    | Module image | Top of the individual module settings page |
+    | OOBE image | Header on the OOBE page |
+
+    <Note>
+      The Design team handles asset creation to ensure visual consistency. Describe your ideas in the **Additional Comments** section of your PR and the team will take them into consideration.
+    </Note>
+
+    ### Documentation
+
+    Submit two types of documentation with your PR:
+
+    1. **Developer documentation** in `/doc/devdocs/modules/` — describes architecture, key files, testing, and debugging tips for contributors.
+    2. **Microsoft Learn documentation** — an internal team member creates user-facing documentation when your module is ready to merge. Watch your PR for questions.
+  </Step>
+</Steps>

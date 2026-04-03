@@ -1,0 +1,193 @@
+---
+title: 'Development setup'
+description: 'Set up your development environment to build and contribute to PowerToys.'
+keywords: ['contributing', 'development', 'setup', 'build', 'visual studio', 'prerequisites']
+---
+
+## Prerequisites
+
+Before you can build PowerToys, ensure you have the following installed:
+
+- **Windows 10** version 1803 (April 2018 Update) or newer, or **Windows 11**
+- **Visual Studio 2022 17.4+** or **Visual Studio 2026** (recommended) with the workloads below
+- **.NET 8 SDK**
+- Long path support enabled in Windows (see step 5 below)
+
+### Required Visual Studio workloads and components
+
+- Desktop Development with C++
+- WinUI application development
+- .NET desktop development
+- Windows 10 SDK (10.0.22621.0)
+- Windows 11 SDK (10.0.26100.3916)
+
+<Tip>
+You can install Visual Studio with all required workloads automatically using the WinGet configuration files in the repository. Pick the file that matches your Visual Studio edition:
+
+```powershell
+winget configure .config\configuration.vsProfessional.winget
+# or for Enterprise:
+winget configure .config\configuration.vsEnterprise.winget
+```
+</Tip>
+
+## Full setup workflow
+
+<Steps>
+  <Step title="Fork and clone the repository">
+    Fork the [PowerToys repository](https://github.com/microsoft/PowerToys) on GitHub, then clone your fork locally:
+
+    ```bash
+    git clone https://github.com/<your-username>/PowerToys.git
+    cd PowerToys
+    ```
+  </Step>
+
+  <Step title="Run the automated setup script">
+    From the repository root, run the setup script. This is the recommended way to configure your environment:
+
+    ```powershell
+    .\tools\build\setup-dev-environment.ps1
+    ```
+
+    The script will:
+    - Enable Windows long path support (requires administrator privileges)
+    - Enable Windows Developer Mode (requires administrator privileges)
+    - Guide you through installing required Visual Studio components from `.vsconfig`
+    - Initialize all git submodules
+
+    Run with `-Help` to see all available options.
+  </Step>
+
+  <Step title="Initialize git submodules (manual alternative)">
+    If you prefer not to use the setup script, initialize submodules manually. This is a one-time step required before you can compile most parts of PowerToys:
+
+    ```bash
+    git submodule update --init --recursive
+    ```
+  </Step>
+
+  <Step title="Enable long path support (manual alternative)">
+    If you skipped the automated script, enable long paths in Windows manually by following the [Microsoft documentation on enabling long paths](https://docs.microsoft.com/windows/win32/fileio/maximum-file-path-limitation#enabling-long-paths-in-windows-10-version-1607-and-later).
+  </Step>
+
+  <Step title="Install Visual Studio components (manual alternative)">
+    Open `PowerToys.slnx` in Visual Studio. If the Solution Explorer shows a dialog prompting you to install extra components, click **Install**. Alternatively, import the `.vsconfig` file from the repository root using Visual Studio Installer.
+  </Step>
+</Steps>
+
+## Building PowerToys
+
+<Tabs>
+  <Tab title="Visual Studio">
+    <Steps>
+      <Step title="Open the solution">
+        Open `PowerToys.slnx` in Visual Studio.
+      </Step>
+      <Step title="Select a configuration">
+        In the **Solutions Configuration** drop-down menu, select `Release` or `Debug`.
+      </Step>
+      <Step title="Build the solution">
+        From the **Build** menu choose **Build Solution**, or press `Ctrl+Shift+B`.
+
+        The build process may take several minutes. Once complete, the PowerToys binaries are placed in `x64\Release\`.
+      </Step>
+    </Steps>
+
+    <Note>
+      You can run `x64\Release\PowerToys.exe` directly without installing PowerToys. However, some modules (PowerRename, Image Resizer, File Explorer extensions) require you to also build the installer and install PowerToys.
+    </Note>
+  </Tab>
+  <Tab title="Command line">
+    Use the provided scripts in `tools\build\`:
+
+    <CodeGroup>
+      ```powershell Full solution build
+      # Auto-detects platform
+      .\tools\build\build.ps1
+
+      # Build with explicit platform and configuration
+      .\tools\build\build.ps1 -Platform x64 -Configuration Release
+      ```
+
+      ```powershell First build / NuGet restore
+      # Run this before your first full build, or if NuGet packages are missing
+      tools\build\build-essentials.cmd
+      ```
+
+      ```powershell Essential projects only
+      # Builds only the runner and settings for faster iteration
+      .\tools\build\build-essentials.ps1
+      ```
+
+      ```powershell Installer build (Release only)
+      # Builds everything including the installer
+      .\tools\build\build-installer.ps1
+      ```
+    </CodeGroup>
+
+    <Note>
+      The installer can only be compiled in `Release` mode. Before building the installer, you must compile `PowerToys.slnx`, `BugReportTool.sln`, and `StylesReportTool.sln` first.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Build output
+
+Compiled binaries are placed at:
+
+```
+x64\Release\
+```
+
+Build logs are generated next to the solution being built:
+
+| Log file | Contents |
+|---|---|
+| `build.<config>.<platform>.errors.log` | Errors only — check this first on failure |
+| `build.<config>.<platform>.all.log` | Full build output |
+| `build.<config>.<platform>.trace.binlog` | Structured log for MSBuild Structured Log Viewer |
+
+## Pre-debugging setup
+
+Before you start a debugging session for the first time, complete these additional steps:
+
+<Steps>
+  <Step title="Set the runner as the startup project">
+    In Visual Studio's Solution Explorer, right-click the `runner` project and select **Set as Startup Project**.
+  </Step>
+  <Step title="Match build configuration to your system">
+    Ensure your build configuration (`ARM64` or `x64`) matches your machine architecture.
+  </Step>
+  <Step title="Run with elevated privileges (recommended)">
+    Some modules require the highest available permission level to function correctly — for example, FancyZones cannot move elevated windows without it. Run Visual Studio as administrator for these scenarios.
+
+    If you want to avoid running Visual Studio as administrator, open the `runner` project properties, navigate to **Linker → Manifest File**, and change **UAC Execution Level** from `highestAvailable` to `asInvoker`. Note this limits certain module functionality.
+  </Step>
+  <Step title="Install the child process debugging extension (optional)">
+    To debug PowerToys modules that are started as child processes by the runner, install the [Debug Child Processes](https://marketplace.visualstudio.com/items?itemName=vsdbgplat.MicrosoftChildProcessDebuggingPowerTool2022) Visual Studio extension. This lets you automatically attach the debugger to specified child processes when they launch.
+  </Step>
+</Steps>
+
+## Troubleshooting build errors
+
+If you encounter errors about missing image files or corrupted build state, clean and rebuild:
+
+<CodeGroup>
+  ```powershell Automated cleanup
+  .\tools\build\clean-artifacts.ps1
+  ```
+
+  ```powershell Manual clean and rebuild
+  msbuild PowerToys.slnx /t:Clean /p:Platform=x64 /p:Configuration=Debug
+
+  # Then rebuild
+  msbuild -restore -p:RestorePackagesConfig=true -p:Platform=x64 -m PowerToys.slnx
+  ```
+</CodeGroup>
+
+The cleanup script removes `x64/`, `ARM64/`, `Debug/`, `Release/`, and `packages/` folders. Use `-SkipMSBuildClean` if you only want to delete the output folders without running MSBuild Clean.
+
+<Tip>
+  PowerToys caches `.nuget` artifacts aggressively. If builds behave unexpectedly, run `git clean -xfd` to clear cached artifacts.
+</Tip>

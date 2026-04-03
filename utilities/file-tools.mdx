@@ -1,0 +1,250 @@
+---
+title: "File Tools"
+description: "File-related PowerToys utilities: PowerRename, File Locksmith, Image Resizer, Peek, New+, and File Explorer Add-ons."
+keywords: ["file tools", "powerrename", "file locksmith", "image resizer", "peek", "new+", "file explorer add-ons"]
+---
+
+PowerToys includes several utilities that integrate with File Explorer and extend how you work with files. Most appear in the right-click context menu or the Explorer preview pane.
+
+---
+
+## PowerRename
+
+PowerRename is a bulk file-renaming tool accessible from the Explorer context menu. It supports simple search-and-replace, case modifications, numbering, and full regular expressions.
+
+### Activating PowerRename
+
+Enable PowerRename in **PowerToys Settings → PowerRename → Enable PowerRename**.
+
+Right-click one or more files or folders in File Explorer and choose **PowerRename** from the context menu.
+
+### Features
+
+- **Search and replace** — enter a search string and a replacement string; all matching filenames update in the preview
+- **Regular expressions** — enable the `.*` toggle to use regex patterns for advanced matching
+- **Case options** — convert to uppercase, lowercase, title case, or capitalize each word
+- **Enumerate items** — append sequential numbers to renamed files
+- **File/folder filter** — restrict renaming to files only, folders only, or both
+- **Case-sensitive matching** — toggle exact case matching
+- **MRU (Most Recently Used)** — your recent search/replace patterns are saved for quick reuse
+
+### How to use PowerRename
+
+<Steps>
+  <Step title="Select files in Explorer">
+    Select one or more files or folders, then right-click and choose **PowerRename**.
+  </Step>
+  <Step title="Enter search pattern">
+    Type a search string (or regular expression) in the **Search** field. Matching parts highlight in the preview.
+  </Step>
+  <Step title="Enter replacement">
+    Type the replacement string in the **Replace with** field. The **New name** column updates live.
+  </Step>
+  <Step title="Configure options">
+    Toggle options like **Use regular expressions**, **Match all occurrences**, or **Apply to files/folders** as needed.
+  </Step>
+  <Step title="Rename">
+    Click **Rename** to apply. The operation is applied to all files shown in the preview.
+  </Step>
+</Steps>
+
+### Regex examples
+
+| Goal | Search pattern | Replace with | Example input | Example output |
+|---|---|---|---|---|
+| Remove leading numbers | `^\d+\s*` | `` (empty) | `01 Report.docx` | `Report.docx` |
+| Add prefix | `^` | `2024_` | `photo.jpg` | `2024_photo.jpg` |
+| Swap date format | `(\d{4})-(\d{2})-(\d{2})` | `$3-$2-$1` | `2024-03-15.jpg` | `15-03-2024.jpg` |
+| Replace spaces | `\s+` | `_` | `my file.txt` | `my_file.txt` |
+
+---
+
+## File Locksmith
+
+File Locksmith reveals which processes are holding a lock on a file, so you can close them and then delete, move, or modify the file.
+
+### Activating File Locksmith
+
+Enable File Locksmith in **PowerToys Settings → File Locksmith → Enable File Locksmith**.
+
+Right-click any file or folder in File Explorer and choose **Unlock with File Locksmith**.
+
+### Reading the results
+
+The File Locksmith window lists every process currently holding a handle to the selected file(s). For each process you see:
+
+- Process name and icon
+- Process ID (PID)
+- User account running the process
+- List of locked files (when multiple files are selected)
+
+### What to do with the results
+
+<AccordionGroup>
+  <Accordion title="End the locking process">
+    Click **End task** next to the process. Use this carefully — ending a process abruptly may cause data loss in that application.
+  </Accordion>
+  <Accordion title="Open the locking application">
+    If the process is a user application (not a system service), switch to it, save your work, and close it normally before retrying the file operation.
+  </Accordion>
+  <Accordion title="Identify system processes">
+    A warning icon appears next to system processes. Ending a system process can destabilize Windows — use **Restart** (reboot) instead if a system service holds the lock.
+  </Accordion>
+</AccordionGroup>
+
+<Warning>
+Ending a process forcibly terminates it without saving. Always try to close the application gracefully first.
+</Warning>
+
+---
+
+## Image Resizer
+
+Image Resizer adds a **Resize pictures** option to the Explorer context menu, letting you batch-resize images without opening a dedicated editor.
+
+### Activating Image Resizer
+
+Enable Image Resizer in **PowerToys Settings → Image Resizer → Enable Image Resizer**.
+
+Select one or more image files in Explorer, right-click, and choose **Resize pictures**.
+
+### Resize options
+
+| Option | Description |
+|---|---|
+| Predefined size | Choose from Small, Medium, Large, Phone — configurable in settings |
+| Custom size | Enter exact pixel dimensions (width × height) |
+| Fit | Scale the image to fit within the given dimensions while maintaining aspect ratio |
+| Fill | Scale and crop to fill the exact dimensions |
+| Stretch | Scale without maintaining aspect ratio |
+
+### File handling options
+
+| Option | Description |
+|---|---|
+| Make pictures smaller, but not larger | Skip images already smaller than the target size |
+| Resize the original pictures (don't create copies) | Overwrite the source files instead of creating new ones |
+| Filename format | Customize the name of resized copies (supports variables like `%1` for original name, `%2` for width, `%3` for height) |
+| Encoding | Choose output format and quality (JPEG quality percentage, PNG compression level) |
+
+### Adding custom size presets
+
+In **PowerToys Settings → Image Resizer → Sizes**, click **+** to add a new preset. Give it a name and specify the maximum width and height.
+
+---
+
+## Peek
+
+Peek lets you quickly preview a file's contents without opening it in a dedicated application. It works with common file formats including images, video, PDFs, text files, Markdown, source code, SVG, and more.
+
+### Activating Peek
+
+Enable Peek in **PowerToys Settings → Peek → Enable Peek**.
+
+Select a file in File Explorer, then press `Ctrl+Space` to open the preview window.
+
+| Action | Default shortcut |
+|---|---|
+| Open Peek preview | `Ctrl+Space` |
+| Navigate to next file | `→` or `→` arrow key |
+| Navigate to previous file | `←` arrow key |
+| Close preview | `Esc` or `Ctrl+Space` |
+| Open file in default app | `Enter` or `Ctrl+Enter` |
+
+### Supported formats
+
+<Tabs>
+  <Tab title="Images">
+    PNG, JPEG, GIF, BMP, TIFF, ICO, SVG, WebP, HEIC
+  </Tab>
+  <Tab title="Video & audio">
+    MP4, MOV, AVI, MKV, MP3, WAV, FLAC, and formats supported by Windows Media Foundation
+  </Tab>
+  <Tab title="Documents">
+    PDF, plain text (TXT), Markdown (MD)
+  </Tab>
+  <Tab title="Developer files">
+    Source code in most common languages (syntax highlighting via Monaco editor), JSON, YAML, XML, HTML, CSS, and more
+  </Tab>
+  <Tab title="Archives">
+    Displays the file listing for ZIP archives
+  </Tab>
+</Tabs>
+
+### Tips
+
+- Select multiple files in Explorer and use `←` / `→` inside Peek to step through them without reopening the shortcut.
+- Peek can preview files in any Explorer location, including network shares and ZIP archives.
+- The Peek window is pinnable — click the pin icon to keep it visible while you continue browsing files.
+
+---
+
+## New+
+
+New+ adds a **New** submenu to the Explorer context menu (right-clicking in an empty folder area or on the desktop) from which you can create new files based on templates you define.
+
+### Activating New+
+
+Enable New+ in **PowerToys Settings → New+ → Enable New+**.
+
+Right-click in any folder in File Explorer or on the desktop and look for the **New** submenu. Your configured templates appear there.
+
+### Adding templates
+
+<Steps>
+  <Step title="Open New+ settings">
+    Go to **PowerToys Settings → New+**.
+  </Step>
+  <Step title="Open the templates folder">
+    Click **Open templates folder**. This opens the folder where New+ reads template files from.
+  </Step>
+  <Step title="Add template files">
+    Place any files you want to use as templates into this folder. These become the options shown in the New+ context menu. You can organize templates into subfolders for grouping.
+  </Step>
+  <Step title="Customize template behavior">
+    By default, New+ copies the template file to the current folder and lets you rename it immediately. Configure the default name and extension in settings.
+  </Step>
+</Steps>
+
+<Tip>
+Create a template for every file type you frequently start fresh — for example, a blank `README.md`, a project `.editorconfig`, or a weekly `report_template.xlsx`.
+</Tip>
+
+---
+
+## File Explorer Add-ons
+
+File Explorer Add-ons provide preview handlers and thumbnail generators for file types that Windows does not natively support in the Explorer preview pane.
+
+### Activating File Explorer Add-ons
+
+Enable each handler individually in **PowerToys Settings → File Explorer Add-ons**.
+
+No hotkey is needed — once enabled, the preview pane (`Alt+P` in Explorer to toggle) shows enhanced previews automatically.
+
+### Supported preview types
+
+<AccordionGroup>
+  <Accordion title="SVG files">
+    Renders SVG vector graphics in the Explorer preview pane and generates SVG thumbnails in icon view.
+  </Accordion>
+  <Accordion title="Markdown files">
+    Renders `.md` files as formatted HTML in the preview pane — headings, bold, lists, code blocks, and images all display correctly.
+  </Accordion>
+  <Accordion title="PDF files">
+    Shows a thumbnail of the first page of PDF files and renders multi-page PDF previews in the preview pane.
+  </Accordion>
+  <Accordion title="G-Code files">
+    Preview `.gcode` and `.gc` files used by 3D printers and CNC machines.
+  </Accordion>
+  <Accordion title="Source code files">
+    Syntax-highlighted previews for a wide range of programming language files (`.py`, `.js`, `.cs`, `.cpp`, `.json`, `.yaml`, and many more) using the Monaco editor.
+  </Accordion>
+  <Accordion title="STL files">
+    3D thumbnail previews for `.stl` files used in 3D printing.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+To show the preview pane in File Explorer, press `Alt+P` or go to **View → Preview pane**. Select a file to see its preview.
+</Note>

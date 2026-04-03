@@ -1,0 +1,85 @@
+{
+  "projectType": "general",
+  "projectName": "Microsoft PowerToys",
+  "projectDescription": "A collection of Windows utilities that help power users customize and streamline their Windows experience, including window management, productivity tools, and system enhancements.",
+  "theme": "maple",
+  "primaryColor": "#04a4ec",
+  "lightColor": "#bcbc04",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "getting-started"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "utilities/overview",
+              "utilities/fancyzones",
+              "utilities/command-palette",
+              "utilities/powertoys-run",
+              "utilities/keyboard-manager",
+              "utilities/advanced-paste",
+              "utilities/color-picker",
+              "utilities/mouse-utilities",
+              "utilities/file-tools"
+            ]
+          },
+          {
+            "group": "Contributing",
+            "pages": [
+              "contributing/setup",
+              "contributing/new-powertoy",
+              "contributing/coding-guidelines",
+              "contributing/testing"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "architecture/overview",
+              "architecture/module-interface",
+              "architecture/settings-system",
+              "architecture/runner"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "FancyZones — custom window layout manager for multi-monitor setups",
+    "Command Palette — extensible keyboard-driven command launcher",
+    "PowerToys Run — quick application launcher and search utility",
+    "Keyboard Manager — remap keys and create custom shortcuts",
+    "Advanced Paste — AI-powered clipboard formatting and transformation",
+    "Color Picker — system-wide color sampling and palette management",
+    "Mouse Utilities — find my mouse, crosshairs, jump, and highlighter tools",
+    "PowerRename — bulk file renaming with regex and search-replace",
+    "Text Extractor — OCR for extracting text from any screen region",
+    "Workspaces — save and restore multi-application window layouts",
+    "Over 30 utilities total covering productivity, customization, and system management"
+  ],
+  "publicApiSurface": [
+    "PowertoyModuleIface::get_name()",
+    "PowertoyModuleIface::enable()",
+    "PowertoyModuleIface::disable()",
+    "PowertoyModuleIface::is_enabled()",
+    "PowertoyModuleIface::get_config(wchar_t* buffer, int* buffer_size)",
+    "PowertoyModuleIface::set_config(const wchar_t* config)",
+    "PowertoyModuleIface::call_custom_action(const wchar_t* action)",
+    "PowertoyModuleIface::destroy()",
+    "powertoy_create_func — DLL factory function exported as powertoy_create()",
+    "PowertoyModuleIface::get_hotkeys(Hotkey* hotkeys, size_t buffer_size)",
+    "PowertoyModuleIface::on_hotkey(size_t hotkeyId)",
+    "PowertoyModuleIface::gpo_policy_enabled_configuration()"
+  ]
+}

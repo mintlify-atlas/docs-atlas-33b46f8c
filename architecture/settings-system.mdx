@@ -1,0 +1,353 @@
+---
+title: 'Settings system'
+description: 'How PowerToys stores, reads, and propagates configuration: JSON files, the WinUI 3 settings app, named-pipe IPC, ViewModel pattern, GPO integration, and hotkey conflict detection.'
+keywords: ['settings', 'WinUI3', 'MVVM', 'IPC', 'named pipes', 'GPO', 'group policy', 'hotkeys', 'JSON', 'LOCALAPPDATA']
+---
+
+The PowerToys settings system consists of per-module JSON files on disk, a WinUI 3 application that renders and edits them, and a named-pipe IPC channel that keeps the runner and the settings UI in sync.
+
+Source: `src/settings-ui/` and `src/common/SettingsAPI/`.
+
+## Settings storage
+
+Each module stores its configuration as a JSON file under the user's local application data folder:
+
+```
+%LOCALAPPDATA%\Microsoft\PowerToys\
+├── settings.json                   # General/global settings
+├── Color Picker\
+│   └── settings.json
+├── FancyZones\
+│   └── settings.json
+├── Launcher\
+│   └── settings.json
+└── <Module Name>\
+    └── settings.json
+```
+
+<Note>
+The folder name matches the value returned by `get_key()` on the module interface — not the localized `get_name()`. Keep `get_key()` stable across releases.
+</Note>
+
+### Settings file schema example
+
+```json
+{
+  "version": "1.0",
+  "name": "Color Picker",
+  "properties": {
+    "is_enabled": {
+      "value": true
+    },
+    "activation_shortcut": {
+      "value": {
+        "win": true,
+        "ctrl": false,
+        "alt": false,
+        "shift": true,
+        "code": 67,
+        "key": "C"
+      }
+    },
+    "copied_color_representation": {
+      "value": "HEX"
+    }
+  }
+}
+```
+
+## Settings UI architecture
+
+The Settings application (`src/settings-ui/`) is a **WinUI 3 .NET unpackaged desktop application** following the MVVM pattern.
+
+```
+src/settings-ui/
+├── Settings.UI/              # XAML pages, code-behind, MainWindow, ShellPage
+│   └── SettingsXAML/
+│       └── Views/            # Per-module XAML pages (e.g., ColorPickerPage.xaml)
+└── Settings.UI.Library/      # ViewModels and data models (serialized to JSON)
+```
+
+### Project structure
+
+| Project | Role |
+|---|---|
+| `Settings.UI` | XAML pages, `MainWindow.xaml.cs`, `ShellPage.xaml.cs`, IPC initialization |
+| `Settings.UI.Library` | ViewModels, data models (`*Settings.cs`), `SettingsUtils` |
+
+### MVVM pattern
+
+Each module follows the standard MVVM layering:
+
+```
+SettingsPage.xaml          ← XAML view, binds to ViewModel properties
+    ↕  data binding
+<Module>ViewModel.cs       ← Implements INotifyPropertyChanged; calls SettingsUtils
+    ↕  serialization
+<Module>Settings.cs        ← Data model; serialized to/from settings.json
+    ↕  file I/O
+%LOCALAPPDATA%\Microsoft\PowerToys\<Module>\settings.json
+```
+
+### Reading settings in C#
+
+```csharp
+using Microsoft.PowerToys.Settings.UI.Library;
+
+// Read a module's settings
+var settings = SettingsUtils.Default.GetSettings<ModuleSettings>("ModuleName");
+bool enabled = settings.Enabled;
+```
+
+### Writing settings in C#
+
+```csharp
+using Microsoft.PowerToys.Settings.UI.Library;
+
+settings.Enabled = true;
+SettingsUtils.Default.SaveSettings(settings.ToJsonString(), "ModuleName");
+```
+
+### Reading and writing settings in C++
+
+```cpp
+#include <common/settings_objects.h>
+#include <common/settings_helpers.h>
+
+// Read
+auto settings = PowerToysSettings::Settings::LoadSettings(L"ModuleName");
+bool enabled = settings.GetValue(L"enabled", true);
+
+// Write
+PowerToysSettings::Settings settings(L"ModuleName");
+settings.SetValue(L"setting_name", true);
+settings.Save();
+```
+
+## IPC between runner and settings UI
+
+The runner and the Settings UI run as separate processes and communicate through a **Windows named pipe** using the `TwoWayPipeMessageIPC` primitive from `src/common/interop/`.
+
+### Initialization
+
+The Settings UI sets up the pipe connection in `MainWindow.xaml.cs`:
+
+```csharp
+ipcmanager = new TwoWayPipeMessageIPCManaged(
+    cmdArgs[(int)Arguments.SettingsPipeName],
+    cmdArgs[(int)Arguments.PTPipeName],
+    (string message) => {
+        if (IPCMessageReceivedCallback != null && message.Length > 0) {
+            IPCMessageReceivedCallback(message);
+        }
+    });
+```
+
+### IPC delegate types
+
+There are three IPC delegate types defined in `ShellPage.xaml.cs`:
+
+| Delegate | Purpose |
+|---|---|
+| `SendDefaultMessage` | Used by all ViewModels to push configuration changes to the runner |
+| `RestartAsAdmin` | Asks the runner to restart `PowerToys.exe` with elevation |
+| `CheckForUpdates` | Asks the runner to check for a new version |
+
+### Sending settings changes to the runner
+
+When a user modifies a setting, the ViewModel serializes it to JSON and calls `ShellPage.DefaultSndMSGCallBack`. The JSON payload carries either `"name": "general"` (for global settings) or `"name": "powertoy"` (for module settings).
+
+### Receiving messages from the runner
+
+Incoming messages are dispatched through `ShellPage.ShellHandler.IPCResponseHandleList`:
+
+```csharp
+Program.IPCMessageReceivedCallback = (string msg) =>
+{
+    if (ShellPage.ShellHandler.IPCResponseHandleList != null)
+    {
+        try
+        {
+            JsonObject json = JsonObject.Parse(msg);
+            foreach (Action<JsonObject> handle in ShellPage.ShellHandler.IPCResponseHandleList)
+            {
+                handle(json);
+            }
+        }
+        catch (Exception) { }
+    }
+};
+```
+
+Each handler in the list processes only the messages it understands (e.g., the `GeneralPage` handler updates the update-check result display).
+
+## Settings change flow end-to-end
+
+<Steps>
+  <Step title="User edits a setting">
+    The user changes a value in a XAML settings page (e.g., toggling a module on/off).
+  </Step>
+  <Step title="ViewModel updates the model">
+    The property setter fires `NotifyPropertyChanged`, updates the data model, and serializes it to JSON via `SettingsUtils.Default.SaveSettings()`.
+  </Step>
+  <Step title="Settings UI sends IPC message">
+    The ViewModel calls `ShellPage.DefaultSndMSGCallBack` with a JSON payload, which the `TwoWayPipeMessageIPC` channel delivers to the runner.
+  </Step>
+  <Step title="Runner dispatches to module">
+    The runner receives the JSON, identifies the target module by name, and calls `set_config(jsonString)` on the module's `PowertoyModuleIface`.
+  </Step>
+  <Step title="Module applies new settings">
+    `set_config()` parses the JSON and applies changes immediately (e.g., re-registers hotkeys, updates internal state).
+  </Step>
+</Steps>
+
+## Module settings integration: get_config / set_config roundtrip
+
+The runner retrieves a module's current configuration using a two-pass call to `get_config()`:
+
+```cpp
+// From src/runner/powertoy_module.cpp
+json::JsonObject PowertoyModule::json_config() const
+{
+    int size = 0;
+    pt_module->get_config(nullptr, &size);       // first pass: size query
+    std::wstring result;
+    result.resize(static_cast<size_t>(size) - 1);
+    pt_module->get_config(result.data(), &size); // second pass: fill buffer
+    return json::JsonObject::Parse(result);
+}
+```
+
+When the Settings UI sends updated values, the runner calls:
+
+```cpp
+virtual void set_config(const wchar_t* config) = 0;
+```
+
+The module implementation must handle JSON parsing and apply the changes.
+
+## Module settings implementation steps
+
+The following files must be created or modified to add settings for a new module:
+
+<Steps>
+  <Step title="Define the data model">
+    Create `<Module>Settings.cs` in `Settings.UI.Library`. This class is serialized to `settings.json`.
+  </Step>
+  <Step title="Create the ViewModel">
+    Create `<Module>ViewModel.cs` inheriting from `PageViewModelBase`. Implement `GetAllHotkeySettings()` if the module has hotkeys.
+  </Step>
+  <Step title="Create the XAML page">
+    Add `<Module>Page.xaml` and code-behind in `Settings.UI/SettingsXAML/Views/`. Call `ViewModel.OnPageLoaded()` in the `Loaded` handler:
+
+    ```csharp
+    Loaded += (s, e) => ViewModel.OnPageLoaded();
+    ```
+  </Step>
+  <Step title="Register navigation">
+    Add a navigation item in `ShellPage.xaml` to make the new page appear in the sidebar.
+  </Step>
+  <Step title="Implement module interface">
+    In `dllmain.cpp`, implement `get_config()` and `set_config()` to serialize/deserialize the module's settings JSON.
+  </Step>
+  <Step title="Register with runner">
+    Add the module DLL path to the `knownModules` list in `src/runner/main.cpp`.
+  </Step>
+</Steps>
+
+## GPO (Group Policy Object) integration
+
+Administrators can enforce PowerToys settings via Group Policy using an ADMX template. GPO settings read from the Windows registry take precedence over all user settings.
+
+### Precedence order
+
+| Priority | Source |
+|---|---|
+| 1 (highest) | Group Policy (registry — HKLM or HKCU under the GPO path) |
+| 2 | User settings (`%LOCALAPPDATA%\Microsoft\PowerToys\`) |
+| 3 (lowest) | Default values compiled into the module |
+
+### How GPO is detected
+
+The Settings UI checks registry values during initialization:
+
+```csharp
+bool isControlledByPolicy = RegistryHelper.GetGPOValue(
+    "PolicyKeyPath", "PolicyValueName", out object value);
+if (isControlledByPolicy)
+{
+    setting.IsEnabled = false;  // lock the UI control
+    setting.Value = (bool)value;
+}
+```
+
+When a setting is controlled by policy, the corresponding UI control is **disabled and grayed out** with a tooltip indicating it is managed.
+
+### Module-side GPO check
+
+Each module overrides `gpo_policy_enabled_configuration()` to return the appropriate `gpo_rule_configured_t` value read via `src/common/utils/gpo.h`. The runner calls this before deciding whether to enable the module:
+
+```cpp
+virtual powertoys_gpo::gpo_rule_configured_t gpo_policy_enabled_configuration()
+{
+    return powertoys_gpo::gpo_rule_configured_not_configured;
+}
+```
+
+<Warning>
+When a module returns `gpo_rule_configured_disabled`, the runner will not call `enable()` regardless of the user's saved preference. The Settings UI reflects this by locking the toggle.
+</Warning>
+
+## Hotkey conflict detection
+
+When the user assigns a hotkey to a module, the Settings UI checks for conflicts with hotkeys registered by other modules.
+
+### Requirements for conflict detection
+
+<Steps>
+  <Step title="Implement get_hotkeys in the module interface">
+    Return all hotkeys from `get_hotkeys()`. The array order determines the hotkey's index ID used for conflict lookup. See `src/modules/AdvancedPaste/AdvancedPasteModuleInterface/dllmain.cpp` for a reference implementation.
+  </Step>
+  <Step title="Implement IHotkeyConfig in the settings data model">
+    The module's settings class must inherit from `IHotkeyConfig` and implement `HotkeyAccessor[] GetAllHotkeyAccessors()`. The order must match step 1. See `src/settings-ui/Settings.UI.Library/AdvancedPasteSettings.cs`.
+  </Step>
+  <Step title="Implement GetAllHotkeySettings in the ViewModel">
+    The ViewModel inherits from `PageViewModelBase` and implements `Dictionary<string, HotkeySettings[]> GetAllHotkeySettings()`. Order must be consistent with steps 1 and 2. See `src/settings-ui/Settings.UI/ViewModels/AdvancedPasteViewModel.cs`.
+  </Step>
+  <Step title="Call OnPageLoaded from the view">
+    In the XAML code-behind, invoke `ViewModel.OnPageLoaded()` in the `Loaded` event to trigger conflict detection when the settings page opens:
+
+    ```csharp
+    Loaded += (s, e) => ViewModel.OnPageLoaded();
+    ```
+  </Step>
+</Steps>
+
+<Note>
+`HotkeyAccessor` wraps a `HotkeySettings` instance with getter and setter delegates, plus a resource string key (from `src/settings-ui/Settings.UI/Strings/en-us/Resources.resw`) describing the hotkey's purpose.
+</Note>
+
+## Debugging settings issues
+
+<AccordionGroup>
+  <Accordion title="Settings not saving">
+    Check file permissions on `%LOCALAPPDATA%\Microsoft\PowerToys\<Module>\settings.json`. Ensure no other process holds the file open. Verify the JSON written by `SettingsUtils.Default.SaveSettings()` is well-formed.
+  </Accordion>
+  <Accordion title="Settings not applied to the module">
+    Set breakpoints at:
+    1. The Settings UI `SendDefaultMessage` delegate (outgoing IPC).
+    2. The runner's IPC receive handler (incoming from settings).
+    3. The module's `set_config()` implementation (application).
+
+    Check runner logs at `%LOCALAPPDATA%\Microsoft\PowerToys\RunnerLogs`.
+  </Accordion>
+  <Accordion title="Incorrect settings values">
+    Inspect the JSON in `%LOCALAPPDATA%\Microsoft\PowerToys\<Module>\settings.json`. Compare the property names with those expected in the module's `set_config()` JSON parsing code. Type mismatches between `bool`, `int`, and `string` are a common source of silent failures.
+  </Accordion>
+  <Accordion title="GPO settings not taking effect">
+    1. Create a test GPO using the PowerToys ADMX template in the Group Policy Editor.
+    2. Verify the registry key is written under the correct path.
+    3. Confirm the module overrides `gpo_policy_enabled_configuration()` and reads the correct registry value.
+    4. Check that the Settings UI reads and respects the GPO value on page load.
+  </Accordion>
+</AccordionGroup>

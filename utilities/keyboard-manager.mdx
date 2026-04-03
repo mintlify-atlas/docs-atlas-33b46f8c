@@ -1,0 +1,120 @@
+---
+title: "Keyboard Manager"
+description: "Remap individual keys and keyboard shortcuts globally or for specific applications, without any additional software."
+keywords: ["keyboard manager", "remap keys", "remap shortcuts", "key binding", "hotkey"]
+---
+
+Keyboard Manager lets you reassign individual keys and multi-key shortcuts at the system level. Remappings work across all applications by default, and you can also define remappings that apply only when a specific application is in focus.
+
+## Enabling Keyboard Manager
+
+Enable Keyboard Manager in **PowerToys Settings → Keyboard Manager → Enable Keyboard Manager**.
+
+Once enabled, the low-level keyboard hook is active and all configured remappings take effect immediately. Disabling the toggle removes all remappings until you re-enable it.
+
+## Opening the remapping editor
+
+From **PowerToys Settings → Keyboard Manager**, click either:
+
+- **Remap a key** — to reassign a single physical key to a different key or shortcut
+- **Remap a shortcut** — to reassign a key combination to a different combination or key
+
+## Remapping individual keys
+
+In the **Remap keys** window, each row defines one remapping: a physical key on the left and what it should produce on the right.
+
+<Steps>
+  <Step title="Open the Remap keys window">
+    Click **Remap a key** in Keyboard Manager settings.
+  </Step>
+  <Step title="Add a new remapping">
+    Click **+** (Add key remapping) at the bottom of the list.
+  </Step>
+  <Step title="Set the physical key">
+    Click the **Type** button in the **Physical Key** column and press the key you want to remap on your keyboard.
+  </Step>
+  <Step title="Set the mapped output">
+    Click the **Type** button in the **Mapped To** column and press the key or shortcut you want it to produce. You can also choose from the dropdown.
+  </Step>
+  <Step title="Save">
+    Click **OK**. The remapping takes effect immediately.
+  </Step>
+</Steps>
+
+### Key remapping examples
+
+| Physical key | Mapped to | Use case |
+|---|---|---|
+| `Caps Lock` | `Ctrl` | Replace rarely-used Caps Lock with a more ergonomic Ctrl |
+| `Caps Lock` | `Esc` | Convenient Escape key for Vim users |
+| `Right Ctrl` | `Win` | Access Start Menu from the right side of the keyboard |
+| `Scroll Lock` | `Mute` | Repurpose Scroll Lock as a quick mute toggle |
+| `Win` (left) | `Ctrl+Win+Left` | Swap virtual desktops with the Win key |
+
+<Note>
+A key-to-key remapping overrides the physical key entirely. If you remap `A` to `B`, pressing `A` produces `B` everywhere. Make sure you do not remap keys you need to type their original character.
+</Note>
+
+## Remapping shortcuts
+
+In the **Remap shortcuts** window, each row defines a shortcut remapping: an input key combination on the left and what it should produce on the right.
+
+<Steps>
+  <Step title="Open the Remap shortcuts window">
+    Click **Remap a shortcut** in Keyboard Manager settings.
+  </Step>
+  <Step title="Add a new remapping">
+    Click **+** (Add shortcut remapping).
+  </Step>
+  <Step title="Set the input shortcut">
+    Click **Type** in the **Shortcut** column and press all keys in the combination simultaneously.
+  </Step>
+  <Step title="Set the output">
+    Click **Type** in the **Mapped To** column and press the destination key or combination.
+  </Step>
+  <Step title="Optionally scope to an app">
+    Enter an application process name in the **Target app** column to restrict the remapping (see below).
+  </Step>
+  <Step title="Save">
+    Click **OK**.
+  </Step>
+</Steps>
+
+### Shortcut remapping examples
+
+| Input shortcut | Mapped to | Use case |
+|---|---|---|
+| `Alt+F4` | `Win+Ctrl+D` | Redirect close-window to new virtual desktop |
+| `Ctrl+D` | `Delete` | Match macOS-style Delete in apps that use Ctrl+D |
+| `Win+E` | `Ctrl+Shift+E` | Remap Explorer open shortcut |
+| `Ctrl+Z` | `Ctrl+Shift+Z` | Swap undo/redo directions |
+
+## App-specific remappings
+
+Shortcut remappings can be scoped to a single application by specifying the process name in the **Target app** column.
+
+| Field | What to enter |
+|---|---|
+| Target app | The `.exe` filename without the extension, for example `msedge` for Microsoft Edge, `code` for VS Code, `notepad` for Notepad |
+
+App-specific remappings take precedence over global remappings when the target application is in focus.
+
+### App-specific examples
+
+| Input | Mapped to | Target app | Effect |
+|---|---|---|---|
+| `Ctrl+W` | `Ctrl+F4` | `msedge` | Make tab-close consistent with Edge |
+| `Ctrl+Shift+Z` | `Ctrl+Y` | `winword` | Fix redo shortcut for Word |
+| `Win+Ctrl+A` | `Ctrl+V` | `code` | Custom paste shortcut only in VS Code |
+
+## Limitations and important notes
+
+<Warning>
+**Keyboard Manager requires PowerToys to be running.** If PowerToys is closed or crashes, all remappings are suspended until PowerToys restarts.
+</Warning>
+
+- **Single-key remappings take precedence over shortcuts.** If you remap `Ctrl` to `X`, the system sees `X` before it can detect `Ctrl+A`. Keep single-key and shortcut remappings logically consistent.
+- **Cannot remap elevated windows without admin mode.** If the active window is running as administrator and PowerToys is not, key events from remapped keys may not be intercepted.
+- **Num Lock cannot be fully suppressed.** The OS updates the Num Lock state before low-level hooks intercept it. Keyboard Manager works around this but behavior may be unexpected in some edge cases.
+- **Media keys and special keys** (like Play/Pause, Calculator key) may not work as remapping targets in all scenarios due to Windows UAC restrictions.
+- **Remappings do not apply at the Windows login screen** or in other elevated system contexts before PowerToys loads.

@@ -1,0 +1,172 @@
+---
+title: "FancyZones"
+description: "Create custom window layout zones and snap windows into them for a structured, distraction-free workspace."
+keywords: ["fancyzones", "window manager", "snap layout", "window zones", "tiling"]
+---
+
+FancyZones is a window layout manager that lets you define custom zones on your screen and snap windows into those zones by holding a modifier key while dragging. Unlike the default Windows Snap, FancyZones supports arbitrary zone shapes, sizes, and positions, including overlapping zones, multi-monitor configurations, and per-virtual-desktop layouts.
+
+## Activating FancyZones
+
+Enable FancyZones in **PowerToys Settings → FancyZones → Enable FancyZones**.
+
+Once enabled, open the **Zone Editor** to create your layouts:
+
+| Action | Default shortcut |
+|---|---|
+| Open Zone Editor | `Win+Shift+\`` |
+| Snap window to zone (while dragging) | Hold `Shift` while dragging |
+| Cycle zones for a window | `Win+PgUp` / `Win+PgDn` |
+| Switch to layout by number | `Win+Ctrl+Alt+[0–9]` |
+
+<Tip>
+You can change the drag-to-snap modifier from Shift to another key, or enable **Override Windows Snap** so that the default `Win+Arrow` keys snap to your FancyZones layouts instead.
+</Tip>
+
+## Creating layouts
+
+Open the Zone Editor with `Win+Shift+\``. You will see a list of built-in templates on the left and an editable preview on the right.
+
+### Templates
+
+FancyZones ships with five built-in templates you can use as starting points:
+
+| Template | Description |
+|---|---|
+| Focus | One large primary zone with optional side zones |
+| Columns | Equal-width vertical columns |
+| Rows | Equal-height horizontal rows |
+| Grid | A configurable grid of rows and columns |
+| Priority Grid | A grid with one larger "priority" zone |
+
+Click **Edit** next to any template to adjust the number of zones, their proportions, or their positions.
+
+### Canvas layouts
+
+Canvas layouts let you draw zones anywhere on screen with full control over position and size — including overlapping zones.
+
+<Steps>
+  <Step title="Open Zone Editor">
+    Press `Win+Shift+\`` to open the FancyZones Editor.
+  </Step>
+  <Step title="Create a new canvas layout">
+    Click **New layout** and choose **Canvas**.
+  </Step>
+  <Step title="Draw your zones">
+    Click **Add zone** and drag the resulting rectangle to the position and size you want. Add as many zones as you need.
+  </Step>
+  <Step title="Save and apply">
+    Click **Save & apply**. The layout is immediately active on the current monitor.
+  </Step>
+</Steps>
+
+### Grid layouts
+
+Grid layouts divide the screen into a uniform grid that you can merge or split to create the zone structure you want.
+
+<Steps>
+  <Step title="Create a new grid layout">
+    Click **New layout** and choose **Grid**.
+  </Step>
+  <Step title="Adjust rows and columns">
+    Use the row/column sliders to set the initial grid dimensions.
+  </Step>
+  <Step title="Merge zones">
+    Click on the dividers between cells to merge adjacent zones into one larger zone.
+  </Step>
+  <Step title="Save and apply">
+    Click **Save & apply**.
+  </Step>
+</Steps>
+
+## Snapping windows to zones
+
+With a layout active, hold `Shift` while dragging a window to enter zone-snap mode. As you drag across the screen, zones highlight to show where the window will snap. Release the mouse button to snap the window.
+
+<Note>
+If **Override Windows Snap** is enabled in FancyZones settings, you don't need to hold Shift. Dragging a window to a screen edge will snap it to the nearest zone instead of using the default Windows layout.
+</Note>
+
+You can also assign a window to a zone without dragging by using keyboard shortcuts after selecting the window.
+
+## Zone settings
+
+Access all zone appearance and behavior settings in **PowerToys Settings → FancyZones**.
+
+### Appearance
+
+| Setting | Description |
+|---|---|
+| Zone highlight color | Color of the zone outline when hovering during drag |
+| Zone border color | Color of the zone border when not hovering |
+| Zone opacity (%) | Translucency of zone highlights (0 = invisible, 100 = solid) |
+| Show zone numbers | Display a number in each zone for reference |
+
+### Window behavior
+
+| Setting | Description |
+|---|---|
+| Keep windows in zones when screen resolution changes | Reposition windows proportionally after a display change |
+| During zone layout changes, windows assigned to a zone will match new layout | Move windows to zones in the new layout when you switch layouts |
+| Move newly created windows to their last known zone | Restore a window to its previous zone when reopened |
+| Move newly created windows to the current active monitor | Snap new windows to the monitor where your cursor is |
+| Allow popup windows to snap to zones | Include dialog boxes and popups in zone snapping |
+| Allow child windows to snap to zones | Include sub-windows (like tool palettes) in zone snapping |
+| Disable round corners when window is snapped | Remove Windows 11 rounded corners for a cleaner tiled appearance |
+
+### Overriding Windows Snap
+
+Enable **Override Windows Snap** to replace the built-in Windows Snap with FancyZones snapping. With this on, `Win+Arrow` keys cycle through your defined zones instead of the default half/quarter screen snapping.
+
+## Multi-monitor support
+
+FancyZones applies layouts per monitor. Each display has its own independent layout selection, and you can assign different layouts to different monitors simultaneously.
+
+In the Zone Editor, use the monitor selector at the top to switch between monitors and apply different layouts to each. If you use virtual desktops, each desktop gets its own zone assignment per monitor.
+
+<Info>
+FancyZones cannot move windows that belong to elevated (admin) processes unless PowerToys itself is running as an administrator.
+</Info>
+
+## Keyboard shortcuts reference
+
+| Action | Shortcut |
+|---|---|
+| Open Zone Editor | `Win+Shift+\`` |
+| Snap window to zone during drag | Hold `Shift` while dragging |
+| Move window to next zone | `Win+PgDn` |
+| Move window to previous zone | `Win+PgUp` |
+| Apply layout 1–9 | `Win+Ctrl+Alt+[1–9]` |
+| Move window left/right across monitors (Override Snap) | `Win+Left` / `Win+Right` |
+
+## Common workflow setups
+
+### Developer layout
+
+A common developer setup uses three zones: a wide primary zone for your editor, a narrower zone on the right for a terminal or documentation, and a slim zone at the bottom for output panels.
+
+<AccordionGroup>
+  <Accordion title="Example: Editor + terminal + output">
+    1. Open the Zone Editor.
+    2. Create a **Canvas** layout.
+    3. Draw a large zone covering the left 65% of the screen.
+    4. Draw a zone covering the top-right 35%.
+    5. Draw a zone covering the bottom-right 35%.
+    6. Save as "Dev Layout" and apply.
+
+    Snap your editor to the left zone, terminal to the top-right, and build output to the bottom-right.
+  </Accordion>
+  <Accordion title="Example: Presentation mode (single focused zone)">
+    1. Use the **Focus** template in the Zone Editor.
+    2. Set zone count to 1.
+    3. Apply to your primary monitor.
+
+    All windows snap to the center zone, giving you a clean, full-screen focus layout.
+  </Accordion>
+  <Accordion title="Example: Research layout (browser + notes + reference)">
+    1. Create a **Columns** template with 3 equal columns.
+    2. Apply to your monitor.
+
+    Snap your browser to column 1, note-taking app to column 2, and a PDF viewer or reference to column 3.
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,152 @@
+---
+title: Getting started
+description: Enable utilities, configure hotkeys, and customize PowerToys after your first launch.
+---
+
+Once PowerToys is installed, it runs quietly in the background. This guide walks you through your first launch, shows you how to enable utilities, and helps you get the most out of the tools.
+
+## First launch
+
+After installation, PowerToys starts automatically and adds an icon to your system tray — the notification area near the clock in the bottom-right corner of your taskbar.
+
+<Steps>
+  <Step title="Open the PowerToys Settings">
+    Double-click the PowerToys icon in the system tray, or right-click it and choose **Open Settings**.
+  </Step>
+  <Step title="Review the General tab">
+    The **General** page shows the current version, startup options, and update settings. Make sure **Run at startup** is enabled if you want PowerToys available as soon as you log in.
+  </Step>
+  <Step title="Enable the utilities you want">
+    Navigate to any utility in the left sidebar. Toggle the **Enable** switch at the top of each page to turn it on. Utilities are disabled by default — you only run what you choose.
+  </Step>
+</Steps>
+
+<Tip>
+  You don't need to restart PowerToys after enabling or disabling a utility. Changes take effect immediately.
+</Tip>
+
+## Accessing Settings
+
+There are several ways to open the PowerToys Settings window:
+
+- **System tray**: Double-click the PowerToys icon, or right-click and select **Open Settings**
+- **Start menu**: Search for "PowerToys" and open the app
+
+If you don't see the PowerToys icon in your system tray, it may be hidden. Click the **^** (Show hidden icons) arrow to expand the tray, or pin the icon to always show.
+
+## Enabling and disabling utilities
+
+Each utility has its own page in the Settings sidebar. At the top of every page is an **Enable [utility name]** toggle.
+
+- **Enabled**: The utility runs in the background and responds to its configured hotkeys and triggers.
+- **Disabled**: The utility is completely inactive. No hotkeys, no background processes for that module.
+
+You can enable and disable utilities at any time without affecting your configuration. Your settings are preserved even when a utility is off.
+
+## Configuring hotkeys
+
+Most PowerToys utilities are triggered by keyboard shortcuts. You can customize these in each utility's settings page.
+
+<Steps>
+  <Step title="Open the utility's settings page">
+    In the PowerToys Settings sidebar, select the utility whose shortcut you want to change.
+  </Step>
+  <Step title="Find the shortcut field">
+    Look for a field labeled **Activation shortcut**, **Hotkey**, or similar. Click the field to enter a new shortcut.
+  </Step>
+  <Step title="Press your desired key combination">
+    Press the keys you want to use. The field records the combination as you type it. Avoid shortcuts already used by Windows or other applications.
+  </Step>
+  <Step title="Save or navigate away">
+    Most shortcut changes save automatically. Some pages have an explicit **Save** button.
+  </Step>
+</Steps>
+
+<Warning>
+  If a shortcut doesn't work, it may conflict with another application. Try a different combination or use the Keyboard Manager utility to identify conflicts.
+</Warning>
+
+## Where settings are stored
+
+PowerToys stores all configuration files locally on your machine:
+
+```
+%LOCALAPPDATA%\Microsoft\PowerToys\
+```
+
+You can navigate there by pressing **Win+R**, typing `%LOCALAPPDATA%\Microsoft\PowerToys\`, and pressing Enter. Each utility stores its settings in a JSON file in this folder.
+
+<Info>
+  If you reinstall PowerToys or move to a new machine, you can back up this folder to preserve all your settings and configurations.
+</Info>
+
+## Popular utilities to try first
+
+Here are the most widely used PowerToys utilities and how to get started with each.
+
+### FancyZones
+
+FancyZones lets you define custom window layout zones on your desktop and snap windows into them precisely.
+
+1. Enable FancyZones in Settings.
+2. Press **Win+Shift+\`** to open the Zone Editor and create a layout.
+3. Hold **Shift** while dragging a window to snap it to a zone.
+
+[Learn more about FancyZones](/utilities/fancyzones)
+
+### PowerToys Run
+
+PowerToys Run is a fast launcher. Press **Alt+Space** to open it, then start typing to search for apps, files, settings, and more.
+
+[Learn more about PowerToys Run](/utilities/powertoys-run)
+
+### Command Palette
+
+Command Palette is a next-generation launcher with plugin support. It can search, run shell commands, convert units, and more — all from one interface.
+
+[Learn more about Command Palette](/utilities/command-palette)
+
+### Keyboard Manager
+
+Keyboard Manager lets you remap keys and create custom shortcuts globally across Windows.
+
+1. Enable Keyboard Manager in Settings.
+2. Click **Remap a key** to reassign any key to another key or action.
+3. Click **Remap a shortcut** to create or change multi-key shortcuts.
+
+[Learn more about Keyboard Manager](/utilities/keyboard-manager)
+
+### Color Picker
+
+Press **Win+Shift+C** (default) to activate Color Picker. Hover over any pixel on your screen and click to copy the color value in HEX, RGB, HSL, or other formats.
+
+[Learn more about Color Picker](/utilities/color-picker)
+
+### Advanced Paste
+
+Advanced Paste gives you extra control over what gets pasted from your clipboard. Open it with **Win+Shift+V** and choose plain text, Markdown, JSON, or AI-transformed output.
+
+[Learn more about Advanced Paste](/utilities/advanced-paste)
+
+### Mouse Utilities
+
+Mouse Utilities bundles several mouse-enhancement tools:
+
+- **Find My Mouse**: Press Left Ctrl twice to spotlight your cursor.
+- **Mouse Highlighter**: Visualize mouse clicks with colored highlights.
+- **Mouse Jump**: Jump your cursor to any monitor instantly.
+- **Crosshairs**: Display crosshairs centered on your cursor at all times.
+
+[Learn more about Mouse Utilities](/utilities/mouse-utilities)
+
+## Tips for getting the most out of PowerToys
+
+- **Start with one or two utilities** rather than enabling everything at once. Get comfortable with each tool before adding more.
+- **Check the system tray icon** — it shows PowerToys' status. A gray icon means PowerToys is running but has no active utilities; a colored icon means utilities are active.
+- **Use the search bar in Settings** to quickly find any utility or setting by name.
+- **Update regularly** — PowerToys releases new utilities and improvements frequently. Check for updates in the **General** settings page, or enable automatic updates.
+- **Explore the full utility list** — there are over 30 tools, and you'll likely find at least a few that fit your specific workflow.
+
+<Tip>
+  The PowerToys GitHub repository has a [discussions board](https://github.com/microsoft/PowerToys/discussions) where the community shares tips, workflows, and feature requests.
+</Tip>
